@@ -39,6 +39,7 @@ jobs:
       VITE_ORACLE_SERVER_URL: https://nr-spar-${{ inputs.target }}-oracle-api.apps.silver.devops.gov.bc.ca
       # Must match the backend under test; PR and test deployments both use the test realm.
       VITE_KEYCLOAK_ISSUER: https://test.loginproxy.gov.bc.ca/auth/realms/standard
+      VITE_KEYCLOAK_CLIENT_ID: spar-seed-planning-and-registry-application-6734
       VITE_ZONE: TEST
       CYPRESS_RECORD_KEY: ${{ secrets.CYPRESS_RECORD_KEY }}
     runs-on: ubuntu-26.04

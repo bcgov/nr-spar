@@ -14,6 +14,7 @@ import LoginProviders from '../types/LoginProviders';
 import AuthContext, { AuthContextData } from './AuthContext';
 import { SPAR_REDIRECT_PATH, TSC_ADMIN_ROLE } from '../shared-constants/shared-constants';
 import { parseToken } from '../utils/FamTokenUtils';
+import { buildChainedLogoutUrl } from '../utils/SsoUtils';
 import { TWO_MINUTE } from '../config/TimeUnits';
 import ROUTES from '../routes/constants';
 
@@ -21,15 +22,16 @@ interface Props {
   children: React.ReactNode;
 }
 
-// The CSS integration's client id is the same in dev, test and prod; only the issuer differs.
-const KEYCLOAK_CLIENT_ID = 'spar-seed-planning-and-registry-application-6734';
+// Both come from the deployment's config (env.js), or .env when running locally.
+const KEYCLOAK_CLIENT_ID: string = env.VITE_KEYCLOAK_CLIENT_ID;
 const DEV_ISSUER = 'https://dev.loginproxy.gov.bc.ca/auth/realms/standard';
+const KEYCLOAK_ISSUER: string = env.VITE_KEYCLOAK_ISSUER || DEV_ISSUER;
 const AUTH_CALLBACK_PATH = '/authCallback';
 
 // Redirect URIs are derived from the origin so one image serves PR previews, test and prod.
 // Tokens live in localStorage, like Amplify's did, so a new tab is already signed in.
 const userManager = new UserManager({
-  authority: env.VITE_KEYCLOAK_ISSUER || DEV_ISSUER,
+  authority: KEYCLOAK_ISSUER,
   client_id: KEYCLOAK_CLIENT_ID,
   redirect_uri: `${window.location.origin}${AUTH_CALLBACK_PATH}`,
   // CSS registers the bare origin; a trailing slash fails Keycloak's exact match in test/prod.
@@ -136,6 +138,12 @@ const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }: Pro
       // A failed fetch (e.g. the page navigating away mid-refresh) says nothing about the
       // session. Clearing storage here would sign out the next page and every other tab.
       if (e instanceof TypeError || e instanceof ErrorTimeout) {
+        // Right after the callback the router is still on ?code=, so Landing would spin
+        // forever: reload the landing page (storage kept) to retry once. If that refresh fails
+        // too, Landing has no code and shows the login buttons.
+        if (pathname === AUTH_CALLBACK_PATH) {
+          window.location.replace(ROUTES.ROOT);
+        }
         return null;
       }
       // Clear stored client id and name
@@ -212,7 +220,17 @@ const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }: Pro
     const oidcUser = await userManager.getUser();
     localStorage.clear();
     try {
-      await userManager.signoutRedirect({ id_token_hint: oidcUser?.id_token });
+      const endSession = await userManager.metadataService.getEndSessionEndpoint();
+      if (!endSession) {
+        throw new Error('The realm has no end-session endpoint');
+      }
+      window.location.assign(buildChainedLogoutUrl(
+        KEYCLOAK_ISSUER,
+        endSession,
+        KEYCLOAK_CLIENT_ID,
+        window.location.origin,
+        oidcUser?.id_token
+      ));
     } catch (err) {
       console.warn(err);
       window.location.href = ROUTES.ROOT;

@@ -63,6 +63,24 @@ class JwtSecurityUtilTest {
   }
 
   @Test
+  @DisplayName("A forest-client-scoped ministry orchard grant does not get the ministry client")
+  void getClientIdsFromJwt_scopedMinistryOrchard_shouldNotAddMinistryClient() {
+    Jwt jwt = jwtWithClaim(
+        "client_roles", List.of("SPAR_MINISTRY_ORCHARD_FOREST_CLIENT-00012345"));
+
+    Assertions.assertEquals(List.of("00012345"), JwtSecurityUtil.getClientIdsFromJwt(jwt));
+  }
+
+  @Test
+  @DisplayName("A bare ministry orchard grant gets the ministry client")
+  void getClientIdsFromJwt_bareMinistryOrchard_shouldAddMinistryClient() {
+    Jwt jwt = jwtWithClaim("client_roles", List.of("SPAR_MINISTRY_ORCHARD"));
+
+    Assertions.assertEquals(
+        List.of(Constants.MINISTRY_OF_FORESTS_ID), JwtSecurityUtil.getClientIdsFromJwt(jwt));
+  }
+
+  @Test
   @DisplayName("A hyphen that is not a scope separator is part of the role name")
   void getUserRolesFromJwt_hyphenNotScope_shouldKeepName() {
     Jwt jwt = jwtWithClaim("client_roles", List.of("SOME-ROLE"));

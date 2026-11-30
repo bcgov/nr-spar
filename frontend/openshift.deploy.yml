@@ -42,6 +42,9 @@ parameters:
   - name: VITE_KEYCLOAK_ISSUER
     description: BC Gov SSO (Keycloak) standard realm issuer for this environment
     required: true
+  - name: VITE_KEYCLOAK_CLIENT_ID
+    description: BC Gov SSO (Keycloak) client id of the SPAR integration
+    required: true
   - name: RANDOM_EXPRESSION
     description: Random expression to make sure deployments update
     from: "[a-zA-Z0-9]{32}"
@@ -86,6 +89,8 @@ objects:
                   value: ${LOG_LEVEL}
                 - name: VITE_KEYCLOAK_ISSUER
                   value: ${VITE_KEYCLOAK_ISSUER}
+                - name: VITE_KEYCLOAK_CLIENT_ID
+                  value: ${VITE_KEYCLOAK_CLIENT_ID}
                 - name: VITE_ZONE
                   value: ${ZONE}
                 - name: VITE_SEEDLOT_B_ENABLED

@@ -55,8 +55,10 @@ can be checked and you can use `npm run lint --fix` to fix small issues.
 Now that your environment is all set up, we can run the application.
 To do that, first you need to install required dependencies.
 
-Login works locally without extra configuration: the app signs in against the BC Gov SSO
-dev realm by default. To use another realm, set `VITE_KEYCLOAK_ISSUER` in a `.env` file.
+Login needs the SSO client id in a `.env` file:
+`VITE_KEYCLOAK_CLIENT_ID=spar-seed-planning-and-registry-application-6734`.
+The app then signs in against the BC Gov SSO dev realm. To use another realm, also set
+`VITE_KEYCLOAK_ISSUER`. `docker compose` sets both (test realm).
 
 To enable Seedlot B locally, add `VITE_SEEDLOT_B_ENABLED=true` to a `.env` file.
 

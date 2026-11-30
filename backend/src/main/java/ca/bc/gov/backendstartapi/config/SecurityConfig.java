@@ -1,6 +1,7 @@
 package ca.bc.gov.backendstartapi.config;
 
 import ca.bc.gov.backendstartapi.security.JwtSecurityUtil;
+import java.time.Duration;
 import java.util.Collection;
 import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
@@ -8,6 +9,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -26,6 +28,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.web.client.RestTemplate;
 
 /** This class contains all configurations related to security and authentication. */
 @Configuration
@@ -42,6 +45,8 @@ public class SecurityConfig {
   @Value("${spar.keycloak.client-id}")
   String clientId;
 
+  private static final Duration JWKS_TIMEOUT = Duration.ofSeconds(5);
+
   /**
    * Validates signature, expiry and issuer, plus {@code azp}: the BC Gov SSO standard realm is
    * shared by many applications that all sign with the same keys, so only {@code azp} proves the
@@ -51,7 +56,15 @@ public class SecurityConfig {
    */
   @Bean
   public JwtDecoder jwtDecoder() {
-    NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(jwkSetUri).build();
+    // The default client has no timeouts: a hung JWKS fetch would hold every request thread.
+    // Nimbus caches the key set (5 min) and refetches on an unknown key id.
+    SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+    requestFactory.setConnectTimeout(JWKS_TIMEOUT);
+    requestFactory.setReadTimeout(JWKS_TIMEOUT);
+    NimbusJwtDecoder decoder =
+        NimbusJwtDecoder.withJwkSetUri(jwkSetUri)
+            .restOperations(new RestTemplate(requestFactory))
+            .build();
     decoder.setJwtValidator(jwtValidator());
     return decoder;
   }

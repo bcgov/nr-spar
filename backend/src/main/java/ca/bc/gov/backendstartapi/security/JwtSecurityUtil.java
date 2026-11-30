@@ -56,7 +56,9 @@ public final class JwtSecurityUtil {
       if (parsed.clientNumber() != null && !clientIds.contains(parsed.clientNumber())) {
         clientIds.add(parsed.clientNumber());
       }
-      if (concreteRoles.contains(parsed.role())) {
+      // Only a bare, unscoped grant implies the ministry client: a forest-client-scoped
+      // SPAR_MINISTRY_ORCHARD grant must not also reach ministry seedlots.
+      if (concreteRoles.contains(rawRole)) {
         foundRole = true;
       }
     }

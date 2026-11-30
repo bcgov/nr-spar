@@ -16,6 +16,7 @@ x-frontend: &frontend
     VITE_ORACLE_SERVER_URL: https://nr-spar-test-oracle-api.apps.silver.devops.gov.bc.ca
     # The test Oracle API only accepts test-realm tokens.
     VITE_KEYCLOAK_ISSUER: https://test.loginproxy.gov.bc.ca/auth/realms/standard
+    VITE_KEYCLOAK_CLIENT_ID: spar-seed-planning-and-registry-application-6734
     LOG_LEVEL: debug
     VITE_ZONE: TEST
     VITE_SEEDLOT_B_ENABLED: ${VITE_SEEDLOT_B_ENABLED:-true}
@@ -46,6 +47,7 @@ services:
       FORESTCLIENTAPI_KEY: "${FORESTCLIENTAPI_KEY}"
       ORACLE_SERVER_URL: https://nr-spar-test-oracle-api.apps.silver.devops.gov.bc.ca
       KEYCLOAK_ISSUER_URI: https://test.loginproxy.gov.bc.ca/auth/realms/standard
+      KEYCLOAK_CLIENT_ID: spar-seed-planning-and-registry-application-6734
       POSTGRES_HOST: database
       SEEDLOT_B_ENABLED: ${SEEDLOT_B_ENABLED:-true}
       <<: *postgres-vars
@@ -105,6 +107,9 @@ services:
       SERVER_PORT: "8091"
       ORACLEDB_KEYSTORE: /app/jssecacerts
       ORACLEDB_SECRET: changeit
+      # Same realm as the Compose frontend, whose tokens this service must accept.
+      KEYCLOAK_ISSUER_URI: https://test.loginproxy.gov.bc.ca/auth/realms/standard
+      KEYCLOAK_CLIENT_ID: spar-seed-planning-and-registry-application-6734
     profiles: ["oracle-api"]
     network_mode: host
     image: maven:3.10.0-eclipse-temurin-17

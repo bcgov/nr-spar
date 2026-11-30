@@ -55,6 +55,7 @@ jobs:
     environment: ${{ inputs.environment }}
     outputs:
       keycloak-issuer: ${{ steps.keycloak.outputs.keycloak-issuer }}
+      keycloak-client-id: ${{ steps.keycloak.outputs.keycloak-client-id }}
       triggered: ${{ steps.trigger.outputs.triggered }}
     runs-on: ubuntu-26.04
     steps:
@@ -68,6 +69,8 @@ jobs:
             *) host=test.loginproxy.gov.bc.ca ;;
           esac
           echo "keycloak-issuer=https://${host}/auth/realms/standard" >> $GITHUB_OUTPUT
+          # Public (it is in every login URL) and the same in every realm.
+          echo "keycloak-client-id=spar-seed-planning-and-registry-application-6734" >> $GITHUB_OUTPUT
 
       - name: OpenShift Init
         id: trigger
@@ -132,13 +135,18 @@ jobs:
         name: [backend, frontend, oracle-api]
         include:
           - name: backend
-            parameters: -p KEYCLOAK_ISSUER_URI=${{ needs.init.outputs.keycloak-issuer }}
+            parameters:
+              -p KEYCLOAK_ISSUER_URI=${{ needs.init.outputs.keycloak-issuer }}
+              -p KEYCLOAK_CLIENT_ID=${{ needs.init.outputs.keycloak-client-id }}
           - name: frontend
             parameters:
               -p VITE_SPAR_BUILD_VERSION=snapshot-${{ inputs.target }}
               -p VITE_KEYCLOAK_ISSUER=${{ needs.init.outputs.keycloak-issuer }}
+              -p VITE_KEYCLOAK_CLIENT_ID=${{ needs.init.outputs.keycloak-client-id }}
           - name: oracle-api
-            parameters: -p KEYCLOAK_ISSUER_URI=${{ needs.init.outputs.keycloak-issuer }}
+            parameters:
+              -p KEYCLOAK_ISSUER_URI=${{ needs.init.outputs.keycloak-issuer }}
+              -p KEYCLOAK_CLIENT_ID=${{ needs.init.outputs.keycloak-client-id }}
     steps:
       - uses: bcgov/action-deployer-openshift@e2d60eb9cacceb89c3b97d8dcf0a2c460eea5eab # v4.2.3
         id: deploys
