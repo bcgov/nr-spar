@@ -123,7 +123,7 @@ export class MtSicsClient {
         if ((e as ScaleError).code === 'timeout' && this.isConnected) {
           // The balance is still waiting for stability: cancel the pending S. If the
           // cancel fails too, ignore it: the caller gets the original timeout error.
-          await this.command('@', (l) => l.startsWith('I4'), RESET_TIMEOUT_MS).catch(noop);
+          await this.command('@', (l) => l.startsWith('I4') || isErrorLine(l), RESET_TIMEOUT_MS).catch(noop);
         }
         throw e;
       }
@@ -201,6 +201,7 @@ export class MtSicsClient {
     if (!this.isConnected) return;
     this.isConnected = false;
     this.failPending(new ScaleError('disconnected'));
+    this.transport.close().catch(noop);
     this.onLog('info', `Connection lost${err ? `: ${err.message}` : ''}`);
     this.onDisconnect(err);
   }

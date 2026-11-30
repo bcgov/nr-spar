@@ -5,7 +5,7 @@ import {
 import {
   MAX_LINE_LENGTH, MtSicsClient, ScaleError, parseWeightResponse
 } from '../../utils/scale/mtSics';
-import { MockTransport } from '../__mocks__/MockTransport';
+import { MockTransport } from '../../mocks/scale/MockTransport';
 import { ScaleTransport } from '../../utils/scale/types';
 
 describe('parseWeightResponse', () => {
@@ -123,6 +123,22 @@ describe('MtSicsClient with MockTransport', () => {
     expect(log.filter(([d]) => d === 'tx').map(([, t]) => t)).toEqual(['S', '@']);
   });
 
+  it('stops waiting for the cancel @ as soon as the balance answers it with an error', async () => {
+    await connect();
+    mock.mode = 'unstable';
+    const write = mock.write.bind(mock);
+    vi.spyOn(mock, 'write').mockImplementation(async (text) => {
+      if (text !== '@\r\n') return write(text);
+      setTimeout(() => mock.onData('ES\r\n'), 50);
+      return undefined;
+    });
+    const p = client.readStableWeight();
+    const assertion = expect(p).rejects.toMatchObject({ code: 'timeout' });
+    // 1000 ms S timeout + 50 ms ES reply, well short of the 2000 ms cancel timeout.
+    await vi.advanceTimersByTimeAsync(1000 + 100);
+    await assertion;
+  });
+
   it('takes a Print-key line during a pending S as the reply and ignores the late S reply', async () => {
     // A Print-key line looks exactly like an S reply, so it can't be told apart.
     // What matters is that each line is used once and the extra one is ignored.
@@ -196,6 +212,13 @@ describe('MtSicsClient with MockTransport', () => {
     expect(onDisconnect).toHaveBeenCalledOnce();
     expect(client.connected).toBe(false);
     await expect(client.readStableWeight()).rejects.toMatchObject({ code: 'disconnected' });
+  });
+
+  it('closes the transport when the connection is lost, so the port can be reopened', async () => {
+    await connect();
+    const close = vi.spyOn(mock, 'close');
+    mock.unplug();
+    expect(close).toHaveBeenCalledOnce();
   });
 
   it('discards runaway data with no line break and still reads afterwards', async () => {

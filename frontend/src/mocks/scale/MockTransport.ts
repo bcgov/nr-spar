@@ -32,16 +32,12 @@
  *   See src/__test__/utils/MtSics.test.ts for busy, timeout, Print-key and unplug cases.
  *
  * Debugging a screen locally (no balance needed)
- *   No code changes: screens get their connection from createScaleTransport()
- *   (src/utils/scale/createScaleTransport.ts), which picks this simulator up locally.
- *
- *   1. COPY this file to src/utils/scale/MockTransport.ts. That path is gitignored
- *      (src/utils/scale/.gitignore), so the copy can never be committed. Keep this
- *      original here: the unit tests import it.
- *   2. Add VITE_SCALE_MOCK=true to frontend/.env (also gitignored) and restart
- *      `npm start`. The console logs "[scale] Using the simulated balance".
- *   3. Use the screen as normal (Connect skips the port picker), and drive the
- *      simulator from the DevTools console:
+ *   Add VITE_SCALE_MOCK=true to frontend/.env and restart `npm start`. The dev
+ *   server (`scale-simulator` plugin in vite.config.ts) then installs a fake
+ *   navigator.serial backed by this class (see simulatedSerial.ts), so screens and
+ *   WebSerialTransport run unchanged.
+ *   Connect skips the port picker. Drive the balance from the DevTools console
+ *   (it starts in mode 'ok'):
  *
  *     scaleMock.mode = 'overload'      // next read shows the overload error
  *     scaleMock.mode = 'unstable'      // next read times out
@@ -51,15 +47,10 @@
  *     scaleMock.pressPrintKey()        // unsolicited line: should be ignored
  *     scaleMock.unplug()               // screen should show disconnected
  *
- *   4. To use a real balance again, remove VITE_SCALE_MOCK from .env and restart.
- *      The copy can stay. If you change the mock, change this original and re-copy
- *      (the copy is throwaway).
- *
- *   Never deployed: createScaleTransport only looks for the simulator in local dev
- *   (`import.meta.env.DEV`), and Vite strips that code from production builds.
+ *   Never deployed: the app never imports it, and `vite build` doesn't run the
+ *   plugin, so nothing here reaches the bundle.
  */
-// '@/' alias (not a relative path) so this file works unchanged when copied to src/utils/scale/.
-import { ScaleTransport } from '@/utils/scale/types';
+import { ScaleTransport } from '../../utils/scale/types';
 
 export const MOCK_MODES = ['ok', 'busy', 'overload', 'underload', 'unstable'] as const;
 

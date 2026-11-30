@@ -1,10 +1,13 @@
 import { fileURLToPath, URL } from 'node:url';
-import { ConfigEnv, defineConfig, UserConfig } from 'vite';
+import {
+  ConfigEnv, defineConfig, loadEnv, UserConfig
+} from 'vite';
 import react from '@vitejs/plugin-react';
 
 // https://vitejs.dev/config/
 export default defineConfig(async ({ mode }: ConfigEnv) => {
   const { default: istanbul } = await import('vite-plugin-istanbul');
+  const scaleMock = loadEnv(mode, process.cwd(), 'VITE_').VITE_SCALE_MOCK === 'true';
   const config: UserConfig = {
     define: {} as any,
     plugins: [
@@ -23,6 +26,30 @@ export default defineConfig(async ({ mode }: ConfigEnv) => {
             }
           ]
         })
+      },
+      {
+        // Local dev only: with VITE_SCALE_MOCK=true, `npm start` swaps navigator.serial
+        // for a simulated balance (src/mocks/scale/). `vite build` never runs this
+        // plugin, so the app code and bundle know nothing about the simulator.
+        name: 'scale-simulator',
+        apply: 'serve',
+        transformIndexHtml: (html) => (scaleMock
+          ? {
+            html,
+            tags: [
+              {
+                tag: 'script',
+                attrs: { type: 'module' },
+                children: [
+                  "import { installSimulatedSerial } from '/src/mocks/scale/simulatedSerial.ts';",
+                  'installSimulatedSerial();',
+                  "console.info('[scale] Simulated balance active (VITE_SCALE_MOCK). Control it via window.scaleMock.');"
+                ].join('\n'),
+                injectTo: 'head'
+              }
+            ]
+          }
+          : html)
       },
       react(),
       istanbul({

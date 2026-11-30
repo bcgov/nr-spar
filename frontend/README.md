@@ -64,8 +64,7 @@ Optional, local development only:
 
 ```sh
 # Use a simulated Tree Seed Centre balance instead of a real one on scale screens.
-# Also needs a local copy of the simulator; see src/utils/scale/createScaleTransport.ts.
-# Has no effect in deployed environments.
+# Only applies to `npm start`; builds never include it. See src/mocks/scale/.
 VITE_SCALE_MOCK=true
 ```
 
