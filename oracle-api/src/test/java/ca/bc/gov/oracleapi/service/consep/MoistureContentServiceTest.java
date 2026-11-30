@@ -10,6 +10,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -42,6 +43,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -615,6 +617,9 @@ class MoistureContentServiceTest {
 
     assertEquals(updated, moistureContentService.autosave(riaKey, dto));
     verify(replicateRepository).saveAll(anyList());
+    InOrder order = inOrder(activityService);
+    order.verify(activityService).updateActivityField(riaKey, activity);
+    order.verify(activityService).assertTestEditable(riaKey);
   }
 
   @Test
@@ -638,9 +643,13 @@ class MoistureContentServiceTest {
         List.of(new MccReplicateFormDto(1, "A1", null, null, null, null, 1, null, null)));
     doThrow(new ResponseStatusException(HttpStatus.CONFLICT, "completed"))
         .when(activityService).assertTestEditable(riaKey);
+    when(activityService.updateActivityField(riaKey, dto.activity()))
+        .thenReturn(new ActivityEntity());
 
     assertThrows(ResponseStatusException.class, () -> moistureContentService.autosave(riaKey, dto));
-    verify(activityService, never()).updateActivityField(any(), any());
+    InOrder order = inOrder(activityService);
+    order.verify(activityService).updateActivityField(riaKey, dto.activity());
+    order.verify(activityService).assertTestEditable(riaKey);
     verify(replicateRepository, never()).saveAll(anyList());
   }
 
@@ -657,5 +666,10 @@ class MoistureContentServiceTest {
         () -> moistureContentService.deleteMccReplicate(riaKey, 1, UPDATE_TS)).getStatusCode());
     verify(replicateRepository, never()).deleteByRiaKeyAndReplicateNumbers(any(), any());
     verify(replicateRepository, never()).deleteByRiaKeyAndReplicateNumber(any(), any());
+    InOrder order = inOrder(activityService);
+    order.verify(activityService).touchActivityOrConflict(riaKey, UPDATE_TS);
+    order.verify(activityService).assertTestEditable(riaKey);
+    order.verify(activityService).touchActivityOrConflict(riaKey, UPDATE_TS);
+    order.verify(activityService).assertTestEditable(riaKey);
   }
 }

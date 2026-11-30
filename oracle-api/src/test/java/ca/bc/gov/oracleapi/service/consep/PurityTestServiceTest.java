@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -43,6 +44,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -475,6 +477,9 @@ class PurityTestServiceTest {
 
     assertEquals(updated, purityTestService.autosave(riaKey, dto));
     verify(replicateRepository).saveAll(anyList());
+    InOrder order = inOrder(activityService);
+    order.verify(activityService).updateActivityField(riaKey, activity);
+    order.verify(activityService).assertTestEditable(riaKey);
   }
 
   @Test
@@ -500,7 +505,9 @@ class PurityTestServiceTest {
         .when(activityService).assertTestEditable(riaKey);
 
     assertThrows(ResponseStatusException.class, () -> purityTestService.autosave(riaKey, dto));
-    verify(activityService, never()).updateActivityField(any(), any());
+    InOrder order = inOrder(activityService);
+    order.verify(activityService).updateActivityField(riaKey, dto.activity());
+    order.verify(activityService).assertTestEditable(riaKey);
     verify(replicateRepository, never()).saveAll(anyList());
   }
 
@@ -515,6 +522,11 @@ class PurityTestServiceTest {
     assertThrows(ResponseStatusException.class,
         () -> purityTestService.deletePurityDebris(riaKey, 1, 1, UPDATE_TS));
     verify(debrisRepository, never()).saveAll(anyList());
+    InOrder order = inOrder(activityService);
+    order.verify(activityService).touchActivityOrConflict(riaKey, UPDATE_TS);
+    order.verify(activityService).assertTestEditable(riaKey);
+    order.verify(activityService).touchActivityOrConflict(riaKey, UPDATE_TS);
+    order.verify(activityService).assertTestEditable(riaKey);
   }
 
   @Test
