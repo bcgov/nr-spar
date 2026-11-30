@@ -88,6 +88,18 @@ class ActivityServiceTest {
   }
 
   @Test
+  void touchActivityAndGetTimestampOrConflict_returnsDatabaseTimestamp() {
+    BigDecimal key = new BigDecimal("123");
+    LocalDateTime expected = LocalDateTime.of(2024, 5, 1, 10, 15, 30);
+    LocalDateTime updated = expected.plusNanos(123456000);
+    when(activityRepository.updateTimestampWhereMatch(key, expected)).thenReturn(1);
+    when(activityRepository.findUpdateTimestamp(key)).thenReturn(Optional.of(updated));
+
+    assertEquals(updated,
+        activityService.touchActivityAndGetTimestampOrConflict(key, expected));
+  }
+
+  @Test
   @DisplayName("touchActivityOrConflict accepts the null version of a legacy activity")
   void touchActivityOrConflict_nullTimestamp_matchesLegacyRow() {
     BigDecimal key = new BigDecimal("123");

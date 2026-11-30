@@ -11,6 +11,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -30,6 +31,7 @@ import ca.bc.gov.oracleapi.exception.InvalidTestActivityKeyException;
 import ca.bc.gov.oracleapi.repository.consep.ActivityRepository;
 import ca.bc.gov.oracleapi.repository.consep.MccReplicatesRepository;
 import ca.bc.gov.oracleapi.repository.consep.TestResultRepository;
+import ca.bc.gov.oracleapi.response.ActivityMutationResult;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Arrays;
@@ -82,6 +84,8 @@ class MoistureContentServiceTest {
   @BeforeEach
   void setUp() {
     riaKey = new BigDecimal("123");
+    lenient().when(activityService.touchActivityAndGetTimestampOrConflict(any(), any()))
+        .thenReturn(UPDATE_TS.plusNanos(123456000));
 
     activityEntity = new ActivityEntity();
     activityEntity.setTestCategoryCode("TEST");
@@ -539,12 +543,14 @@ class MoistureContentServiceTest {
     when(replicateRepository.findByRiaKeyAndReplicateNumbers(eq(riaKey), anyList()))
         .thenReturn(Collections.emptyList()); // Return empty list after deletion
 
-    Optional<MoistureContentConesDto> result =
+    ActivityMutationResult<Optional<MoistureContentConesDto>> mutation =
         moistureContentService.deleteMccReplicate(riaKey, replicateNumber, UPDATE_TS);
+    Optional<MoistureContentConesDto> result = mutation.body();
 
     assertNotNull(result);
     assertTrue(result.isPresent());
     assertTrue(result.get().replicatesList().isEmpty());
+    assertEquals(UPDATE_TS.plusNanos(123456000), mutation.updateTimestamp());
 
     verify(replicateRepository, times(1)).findSingleReplicate(riaKey, replicateNumber);
     verify(replicateRepository, times(1)).deleteByRiaKeyAndReplicateNumber(riaKey, replicateNumber);
@@ -667,9 +673,9 @@ class MoistureContentServiceTest {
     verify(replicateRepository, never()).deleteByRiaKeyAndReplicateNumbers(any(), any());
     verify(replicateRepository, never()).deleteByRiaKeyAndReplicateNumber(any(), any());
     InOrder order = inOrder(activityService);
-    order.verify(activityService).touchActivityOrConflict(riaKey, UPDATE_TS);
+    order.verify(activityService).touchActivityAndGetTimestampOrConflict(riaKey, UPDATE_TS);
     order.verify(activityService).assertTestEditable(riaKey);
-    order.verify(activityService).touchActivityOrConflict(riaKey, UPDATE_TS);
+    order.verify(activityService).touchActivityAndGetTimestampOrConflict(riaKey, UPDATE_TS);
     order.verify(activityService).assertTestEditable(riaKey);
   }
 }

@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import ca.bc.gov.oracleapi.dto.consep.ActivityFormDto;
@@ -23,6 +24,7 @@ import ca.bc.gov.oracleapi.dto.consep.MccReplicateFormDto;
 import ca.bc.gov.oracleapi.dto.consep.MoistureContentConesDto;
 import ca.bc.gov.oracleapi.entity.consep.ActivityEntity;
 import ca.bc.gov.oracleapi.exception.InvalidTestActivityKeyException;
+import ca.bc.gov.oracleapi.response.ActivityMutationResult;
 import ca.bc.gov.oracleapi.service.consep.ActivityService;
 import ca.bc.gov.oracleapi.service.consep.MoistureContentService;
 import ca.bc.gov.oracleapi.service.consep.TestResultService;
@@ -59,6 +61,7 @@ class MoistureContentConesEndpointTest {
 
   private static final LocalDateTime UPDATE_TS = LocalDateTime.of(2024, 5, 1, 10, 15, 30);
   private static final String UPDATE_TS_PARAM = "2024-05-01T10:15:30";
+  private static final LocalDateTime UPDATED_TS = UPDATE_TS.plusNanos(123456000);
 
   @Autowired
   private MockMvc mockMvc;
@@ -392,12 +395,15 @@ class MoistureContentConesEndpointTest {
 
     // Mock service behavior
     when(moistureContentService.deleteMccReplicate(riaKey, replicateNumber, UPDATE_TS))
-        .thenReturn(Optional.of(mockDto));
+        .thenReturn(new ActivityMutationResult<>(Optional.of(mockDto), UPDATED_TS));
 
     mockMvc.perform(delete("/api/moisture-content-cone/{riaKey}/{replicateNumber}", riaKey,
             replicateNumber).param("updateTimestamp", UPDATE_TS_PARAM)
             .with(csrf().asHeader()).contentType(MediaType.APPLICATION_JSON))
-        .andExpect(status().isOk());
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.sampleDesc").value("Sample"))
+        .andExpect(header().string(
+            ActivityMutationResult.UPDATE_TIMESTAMP_HEADER, UPDATED_TS.toString()));
   }
 
   @Test
@@ -422,7 +428,8 @@ class MoistureContentConesEndpointTest {
     BigDecimal riaKey = new BigDecimal("1234567890");
     List<Integer> replicateNumbers = Arrays.asList(1, 2, 3);
 
-    doNothing().when(moistureContentService).deleteMccReplicates(riaKey, replicateNumbers, UPDATE_TS);
+    when(moistureContentService.deleteMccReplicates(riaKey, replicateNumbers, UPDATE_TS))
+        .thenReturn(new ActivityMutationResult<>(replicateNumbers, UPDATED_TS));
 
     mockMvc.perform(delete("/api/moisture-content-cone/{riaKey}/replicates", riaKey)
             .param("updateTimestamp", UPDATE_TS_PARAM)
@@ -432,7 +439,9 @@ class MoistureContentConesEndpointTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[0]").value(1))
         .andExpect(jsonPath("$[1]").value(2))
-        .andExpect(jsonPath("$[2]").value(3));
+        .andExpect(jsonPath("$[2]").value(3))
+        .andExpect(header().string(
+            ActivityMutationResult.UPDATE_TIMESTAMP_HEADER, UPDATED_TS.toString()));
   }
 
   @Test

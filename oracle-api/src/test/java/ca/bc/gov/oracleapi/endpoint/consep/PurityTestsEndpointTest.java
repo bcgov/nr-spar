@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import ca.bc.gov.oracleapi.dto.consep.ActivityFormDto;
@@ -23,6 +24,7 @@ import ca.bc.gov.oracleapi.dto.consep.PurityReplicateDto;
 import ca.bc.gov.oracleapi.dto.consep.PurityReplicateFormDto;
 import ca.bc.gov.oracleapi.dto.consep.PurityTestDto;
 import ca.bc.gov.oracleapi.entity.consep.ActivityEntity;
+import ca.bc.gov.oracleapi.response.ActivityMutationResult;
 import ca.bc.gov.oracleapi.service.consep.ActivityService;
 import ca.bc.gov.oracleapi.service.consep.PurityTestService;
 import ca.bc.gov.oracleapi.service.consep.TestResultService;
@@ -56,6 +58,7 @@ class PurityTestsEndpointTest {
 
   private static final LocalDateTime UPDATE_TS = LocalDateTime.of(2024, 5, 1, 10, 15, 30);
   private static final String UPDATE_TS_PARAM = "2024-05-01T10:15:30";
+  private static final LocalDateTime UPDATED_TS = UPDATE_TS.plusNanos(123456000);
 
   @Autowired
   private MockMvc mockMvc;
@@ -389,23 +392,49 @@ class PurityTestsEndpointTest {
     BigDecimal riaKey = new BigDecimal(1234567890);
     Integer replicateNumber = 1;
 
-    doNothing().when(purityTestService)
-        .deleteSinglePurityReplicate(riaKey, replicateNumber, UPDATE_TS);
+    when(purityTestService.deleteSinglePurityReplicate(riaKey, replicateNumber, UPDATE_TS))
+        .thenReturn(new ActivityMutationResult<>(replicateNumber, UPDATED_TS));
 
     mockMvc.perform(delete("/api/purity-tests/{riaKey}/{replicateNumber}", riaKey,
             replicateNumber).param("updateTimestamp", UPDATE_TS_PARAM)
             .with(csrf().asHeader()).contentType(MediaType.APPLICATION_JSON))
-        .andExpect(status().isOk());
+        .andExpect(status().isOk())
+        .andExpect(header().string(
+            ActivityMutationResult.UPDATE_TIMESTAMP_HEADER, UPDATED_TS.toString()));
   }
 
   @Test
   void deleteReplicate_acceptsExplicitEmptyLegacyTimestamp() throws Exception {
+    when(purityTestService.deleteSinglePurityReplicate(
+        new BigDecimal("123"), 1, null))
+        .thenReturn(new ActivityMutationResult<>(1, UPDATED_TS));
+
     mockMvc.perform(delete("/api/purity-tests/{riaKey}/{replicateNumber}", 123, 1)
             .param("updateTimestamp", "")
             .with(csrf().asHeader()))
-        .andExpect(status().isOk());
+        .andExpect(status().isOk())
+        .andExpect(header().string(
+            ActivityMutationResult.UPDATE_TIMESTAMP_HEADER, UPDATED_TS.toString()));
     org.mockito.Mockito.verify(purityTestService)
         .deleteSinglePurityReplicate(new BigDecimal("123"), 1, null);
+  }
+
+  @Test
+  void deleteReplicates_returnsUpdatedVersionHeader() throws Exception {
+    BigDecimal riaKey = new BigDecimal("1234567890");
+    List<Integer> replicateNumbers = List.of(1, 2);
+    when(purityTestService.deletePurityReplicates(riaKey, replicateNumbers, UPDATE_TS))
+        .thenReturn(new ActivityMutationResult<>(replicateNumbers, UPDATED_TS));
+
+    mockMvc.perform(delete("/api/purity-tests/{riaKey}/replicates", riaKey)
+            .param("ids", "1,2")
+            .param("updateTimestamp", UPDATE_TS_PARAM)
+            .with(csrf().asHeader()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0]").value(1))
+        .andExpect(jsonPath("$[1]").value(2))
+        .andExpect(header().string(
+            ActivityMutationResult.UPDATE_TIMESTAMP_HEADER, UPDATED_TS.toString()));
   }
 
   @Test
@@ -446,7 +475,7 @@ class PurityTestsEndpointTest {
     List<PurityDebrisDto> debrisDtos = List.of(dto1, dto2);
 
     when(purityTestService.updateDebris(eq(riaKey), eq(debrisFormList), eq(UPDATE_TS)))
-        .thenReturn(debrisDtos);
+        .thenReturn(new ActivityMutationResult<>(debrisDtos, UPDATED_TS));
 
     mockMvc.perform(patch("/api/purity-tests/debris/{riaKey}", riaKey)
           .param("updateTimestamp", UPDATE_TS_PARAM)
@@ -460,7 +489,9 @@ class PurityTestsEndpointTest {
         .andExpect(jsonPath("$[0].debrisTypeCode").value("ABC"))
         .andExpect(jsonPath("$[1].replicateNumber").value(1))
         .andExpect(jsonPath("$[1].debrisRank").value(2))
-        .andExpect(jsonPath("$[1].debrisTypeCode").value("DEF"));
+        .andExpect(jsonPath("$[1].debrisTypeCode").value("DEF"))
+        .andExpect(header().string(
+            ActivityMutationResult.UPDATE_TIMESTAMP_HEADER, UPDATED_TS.toString()));
   }
 
   @Test
@@ -473,7 +504,7 @@ class PurityTestsEndpointTest {
     PurityDebrisDto updatedDto = new PurityDebrisDto(riaKey, 1, null, 1, "ABC");
 
     when(purityTestService.updateDebris(eq(riaKey), eq(List.of(debrisForm)), eq(UPDATE_TS)))
-        .thenReturn(List.of(updatedDto));
+        .thenReturn(new ActivityMutationResult<>(List.of(updatedDto), UPDATED_TS));
 
     mockMvc.perform(patch("/api/purity-tests/debris/{riaKey}", riaKey)
             .param("updateTimestamp", UPDATE_TS_PARAM)
@@ -484,7 +515,9 @@ class PurityTestsEndpointTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[0].replicateNumber").value(1))
         .andExpect(jsonPath("$[0].debrisRank").value(1))
-        .andExpect(jsonPath("$[0].debrisTypeCode").value("ABC"));
+        .andExpect(jsonPath("$[0].debrisTypeCode").value("ABC"))
+        .andExpect(header().string(
+            ActivityMutationResult.UPDATE_TIMESTAMP_HEADER, UPDATED_TS.toString()));
   }
 
   @Test
@@ -518,7 +551,7 @@ class PurityTestsEndpointTest {
     List<PurityDebrisDto> updatedList = List.of(remainingDebris);
 
     when(purityTestService.deletePurityDebris(riaKey, replicateNumber, debrisRank, UPDATE_TS))
-        .thenReturn(updatedList);
+        .thenReturn(new ActivityMutationResult<>(updatedList, UPDATED_TS));
 
     mockMvc.perform(delete("/api/purity-tests/debris/{riaKey}/{replicateNumber}/{debrisRank}",
             riaKey, replicateNumber, debrisRank)
@@ -528,7 +561,9 @@ class PurityTestsEndpointTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.length()").value(1))
         .andExpect(jsonPath("$[0].debrisRank").value(1))
-        .andExpect(jsonPath("$[0].debrisTypeCode").value("ABC"));
+        .andExpect(jsonPath("$[0].debrisTypeCode").value("ABC"))
+        .andExpect(header().string(
+            ActivityMutationResult.UPDATE_TIMESTAMP_HEADER, UPDATED_TS.toString()));
   }
 
   @Test

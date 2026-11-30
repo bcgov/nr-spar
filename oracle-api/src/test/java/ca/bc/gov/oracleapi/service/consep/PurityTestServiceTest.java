@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -32,6 +33,7 @@ import ca.bc.gov.oracleapi.repository.consep.ActivityRepository;
 import ca.bc.gov.oracleapi.repository.consep.PurityDebrisRepository;
 import ca.bc.gov.oracleapi.repository.consep.PurityReplicateRepository;
 import ca.bc.gov.oracleapi.repository.consep.TestResultRepository;
+import ca.bc.gov.oracleapi.response.ActivityMutationResult;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Collections;
@@ -88,6 +90,8 @@ class PurityTestServiceTest {
   @BeforeEach
   void setUp() {
     riaKey = new BigDecimal("123");
+    lenient().when(activityService.touchActivityAndGetTimestampOrConflict(any(), any()))
+        .thenReturn(UPDATE_TS.plusNanos(123456000));
 
     activityEntity = new ActivityEntity();
     activityEntity.setTestCategoryCode("TEST");
@@ -250,9 +254,12 @@ class PurityTestServiceTest {
         replicateNumber, debrisRank, "NEW"
     );
 
-    List<PurityDebrisDto> result = purityTestService.updateDebris(riaKey, List.of(formDto), UPDATE_TS);
+    ActivityMutationResult<List<PurityDebrisDto>> mutation =
+        purityTestService.updateDebris(riaKey, List.of(formDto), UPDATE_TS);
+    List<PurityDebrisDto> result = mutation.body();
 
     assertEquals(1, result.size());
+    assertEquals(UPDATE_TS.plusNanos(123456000), mutation.updateTimestamp());
     assertEquals("NEW", result.get(0).debrisTypeCode());
     assertEquals(debrisRank, result.get(0).debrisRank());
     assertEquals(riaKey, result.get(0).riaKey());
@@ -281,7 +288,8 @@ class PurityTestServiceTest {
     when(debrisRepository.findByRiaKeyAndReplicateNumbers(eq(riaKey), anyList()))
         .thenReturn(List.of(entity));
   
-    List<PurityDebrisDto> result = purityTestService.updateDebris(riaKey, List.of(formDto), UPDATE_TS);
+    List<PurityDebrisDto> result =
+        purityTestService.updateDebris(riaKey, List.of(formDto), UPDATE_TS).body();
   
     assertEquals(1, result.size());
     assertEquals("ABC", result.get(0).debrisTypeCode());
@@ -523,9 +531,9 @@ class PurityTestServiceTest {
         () -> purityTestService.deletePurityDebris(riaKey, 1, 1, UPDATE_TS));
     verify(debrisRepository, never()).saveAll(anyList());
     InOrder order = inOrder(activityService);
-    order.verify(activityService).touchActivityOrConflict(riaKey, UPDATE_TS);
+    order.verify(activityService).touchActivityAndGetTimestampOrConflict(riaKey, UPDATE_TS);
     order.verify(activityService).assertTestEditable(riaKey);
-    order.verify(activityService).touchActivityOrConflict(riaKey, UPDATE_TS);
+    order.verify(activityService).touchActivityAndGetTimestampOrConflict(riaKey, UPDATE_TS);
     order.verify(activityService).assertTestEditable(riaKey);
   }
 
@@ -547,9 +555,9 @@ class PurityTestServiceTest {
   @Test
   @DisplayName("stale updateTimestamp - nothing is deleted or saved")
   void staleTimestamp_conflict_writesNothing() {
-    doThrow(new ca.bc.gov.oracleapi.exception.EditConflictException(
-        ca.bc.gov.oracleapi.exception.EditConflictException.DEFAULT_MESSAGE))
-        .when(activityService).touchActivityOrConflict(riaKey, UPDATE_TS);
+    when(activityService.touchActivityAndGetTimestampOrConflict(riaKey, UPDATE_TS))
+        .thenThrow(new ca.bc.gov.oracleapi.exception.EditConflictException(
+            ca.bc.gov.oracleapi.exception.EditConflictException.DEFAULT_MESSAGE));
 
     assertThrows(ca.bc.gov.oracleapi.exception.EditConflictException.class,
         () -> purityTestService.deletePurityReplicates(riaKey, List.of(1, 2), UPDATE_TS));
