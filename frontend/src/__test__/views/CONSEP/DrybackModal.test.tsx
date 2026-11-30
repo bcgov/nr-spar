@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  render, screen, fireEvent, waitFor
+  cleanup, render, screen, fireEvent, waitFor
 } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import DrybackModal from '../../../views/CONSEP/TestingActivities/GerminationContent/DrybackModal';
@@ -98,14 +98,42 @@ describe('DrybackModal', () => {
     expect(putMock).not.toHaveBeenCalled();
   });
 
+  it('does not resend the edit when a failed save is discarded', async () => {
+    putMock.mockRejectedValue(Object.assign(new Error('Server error'), { response: { status: 500 } }));
+    // Unmount like the parent does, so the editor's unmount flush runs.
+    const onClose = renderModal(vi.fn(() => { setTimeout(cleanup); }));
+    await waitFor(() => expect(valueOf('dryback-odwt')).toBe('16.458'));
+
+    fireEvent.change(document.getElementById('dryback-drybackTime')!, { target: { value: '5' } });
+    fireEvent.click(screen.getByText('Close', { selector: 'button' }));
+    const discard = await screen.findByRole('button', { name: 'Discard changes and close' });
+    expect(putMock).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(discard);
+    expect(onClose).toHaveBeenCalled();
+    // The editor's unmount flush is gated off, so the discarded edit is not sent again.
+    await new Promise((resolve) => { setTimeout(resolve, 50); });
+    expect(putMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('locks the fields while closing', async () => {
+    putMock.mockReturnValue(new Promise(() => {}));
+    renderModal();
+    await waitFor(() => expect(valueOf('dryback-odwt')).toBe('16.458'));
+
+    fireEvent.change(document.getElementById('dryback-drybackTime')!, { target: { value: '5' } });
+    fireEvent.click(screen.getByText('Close', { selector: 'button' }));
+    await waitFor(() => expect(document.getElementById('dryback-drybackTime')).toHaveAttribute('readonly'));
+    expect(document.getElementById('dryback-beginDate')).toBeDisabled();
+  });
+
   it('validates against the last save, so a start date saved here cannot be cleared', async () => {
     getMock.mockResolvedValue({ ...record, actualBeginDateTime: null });
     renderModal();
     await waitFor(() => expect(valueOf('dryback-odwt')).toBe('16.458'));
-    // The defaulted start date (strat start + 27) is saved by the first edit.
+    // The defaulted start date (strat start + 27) is saved by the first edit's autosave.
     fireEvent.change(document.getElementById('dryback-drybackTime')!, { target: { value: '5' } });
-    fireEvent.click(screen.getByText('Close', { selector: 'button' }));
-    await waitFor(() => expect(putMock).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(putMock).toHaveBeenCalledTimes(1), { timeout: 2000 });
     expect(putMock.mock.calls[0][1].actualBeginDateTime).toBe('2025-04-28T00:00:00');
 
     fireEvent.change(document.getElementById('dryback-beginDate')!, { target: { value: '' } });

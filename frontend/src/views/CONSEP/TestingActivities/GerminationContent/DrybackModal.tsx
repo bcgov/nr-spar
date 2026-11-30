@@ -33,6 +33,10 @@ type EditorProps = {
   /** Hands the parent the editor's flush, so Close can wait for the last save. */
   registerFlush: (flush: () => Promise<boolean>) => void;
   onReload: () => void;
+  /** True while closing: nothing can be edited after Close has started saving. */
+  readOnly: boolean;
+  /** True once the modal is done (saved and closing, or discarded): the unmount flush must not save. */
+  isStopped: () => boolean;
 };
 
 type InputField = 'dryWeight' | 'imbibedWeight' | 'drybackMoist' | 'drybackWeight'
@@ -48,7 +52,7 @@ const errorMessage = (error: unknown) => {
  * (with the defaulted dates): opening the modal saves nothing until the user edits.
  */
 const DrybackEditor = ({
-  riaKey, data, stratStartDt, registerFlush, onReload
+  riaKey, data, stratStartDt, registerFlush, onReload, readOnly, isStopped
 }: EditorProps) => {
   const [form, setForm] = useState<DrybackForm>(() => formFromData(data, stratStartDt));
   // The last saved record: validation and stored times follow what is now persisted
@@ -83,7 +87,9 @@ const DrybackEditor = ({
       return sent;
     },
     enabled: Object.keys(errors).length === 0,
-    conflict: isConflict
+    conflict: isConflict,
+    // Checked at save time, so it also stops the flush when the editor unmounts.
+    isSavable: () => !isStopped()
   });
   registerFlush(flush);
 
@@ -97,6 +103,7 @@ const DrybackEditor = ({
       labelText={label}
       inputMode="decimal"
       autoComplete="off"
+      readOnly={readOnly}
       value={form[field]}
       invalid={!!errors[field]}
       invalidText={errors[field]}
@@ -120,6 +127,7 @@ const DrybackEditor = ({
             id="dryback-beginDate"
             label="Start date"
             size="md"
+            disabled={readOnly}
             value={form.beginDate}
             error={errors.beginDate}
             onChange={(iso) => set('beginDate', iso)}
@@ -130,6 +138,7 @@ const DrybackEditor = ({
             id="dryback-endDate"
             label="End date"
             size="md"
+            disabled={readOnly}
             value={form.endDate}
             error={errors.endDate}
             onChange={(iso) => set('endDate', iso)}
@@ -184,6 +193,7 @@ const DrybackEditor = ({
             rows={3}
             maxCount={2000}
             enableCounter
+            readOnly={readOnly}
             value={form.riaComment}
             onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => set('riaComment', e.target.value)}
           />
@@ -193,7 +203,7 @@ const DrybackEditor = ({
           <Button
             kind="tertiary"
             size="md"
-            disabled={calc.drybackMoist === undefined}
+            disabled={readOnly || calc.drybackMoist === undefined}
             onClick={() => set('drybackMoist', formatCalc(calc.drybackMoist, 1))}
           >
             Calculate
@@ -219,11 +229,23 @@ const DrybackModal = ({
   const [closing, setClosing] = useState(false);
   // Set when Close could not save: the modal stays open, and only Discard drops the edits.
   const [unsaved, setUnsaved] = useState(false);
+  // Once set, no more saves: not even the flush when the editor unmounts, which would
+  // otherwise send discarded values, or race the parent's header reread.
+  const stoppedRef = useRef(false);
+
+  const finish = () => {
+    stoppedRef.current = true;
+    setClosing(true);
+    onClose();
+  };
 
   const close = async () => {
+    if (closing) {
+      return;
+    }
     setClosing(true);
     if (await flushRef.current()) {
-      onClose();
+      finish();
       return;
     }
     setUnsaved(true);
@@ -264,12 +286,14 @@ const DrybackModal = ({
             stratStartDt={stratStartDt}
             registerFlush={(flush) => { flushRef.current = flush; }}
             onReload={() => query.refetch()}
+            readOnly={closing}
+            isStopped={() => stoppedRef.current}
           />
         )}
       </ModalBody>
       <ModalFooter>
         {unsaved && (
-          <Button kind="danger--tertiary" onClick={onClose}>Discard changes and close</Button>
+          <Button kind="danger--tertiary" onClick={finish} disabled={closing}>Discard changes and close</Button>
         )}
         <Button kind="tertiary" onClick={close} disabled={closing}>Close</Button>
       </ModalFooter>
