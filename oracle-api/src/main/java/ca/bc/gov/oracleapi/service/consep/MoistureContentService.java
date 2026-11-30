@@ -183,8 +183,8 @@ public class MoistureContentService {
    */
   @Transactional
   public ActivityEntity autosave(@NonNull BigDecimal riaKey, @NonNull MccAutosaveFormDto dto) {
-    activityService.assertTestEditable(riaKey);
     ActivityEntity activity = activityService.updateActivityField(riaKey, dto.activity());
+    activityService.assertTestEditable(riaKey);
     updateReplicateField(riaKey, dto.replicates());
     return activity;
   }
@@ -268,8 +268,8 @@ public class MoistureContentService {
       @NonNull List<Integer> replicateNumbers,
       LocalDateTime updateTimestamp
   ) {
-    activityService.assertTestEditable(riaKey);
     activityService.touchActivityOrConflict(riaKey, updateTimestamp);
+    activityService.assertTestEditable(riaKey);
     SparLog.info("Deleting replicates with the riaKey: {} and replicateNumbers: {}",
         riaKey, replicateNumbers);
 
@@ -300,8 +300,8 @@ public class MoistureContentService {
       @NonNull Integer replicateNumber,
       LocalDateTime updateTimestamp
   ) {
-    activityService.assertTestEditable(riaKey);
     activityService.touchActivityOrConflict(riaKey, updateTimestamp);
+    activityService.assertTestEditable(riaKey);
     SparLog.info("Deleting a replicate tables with the "
         + "riaKey: {} and replicateNumber: {}", riaKey, replicateNumber);
 

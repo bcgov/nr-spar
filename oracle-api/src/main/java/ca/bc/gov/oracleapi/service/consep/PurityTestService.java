@@ -190,8 +190,8 @@ public class PurityTestService {
    */
   @Transactional
   public ActivityEntity autosave(@NonNull BigDecimal riaKey, @NonNull PurityAutosaveFormDto dto) {
-    activityService.assertTestEditable(riaKey);
     ActivityEntity activity = activityService.updateActivityField(riaKey, dto.activity());
+    activityService.assertTestEditable(riaKey);
     updateReplicateField(riaKey, dto.replicates());
     return activity;
   }
@@ -210,8 +210,8 @@ public class PurityTestService {
       @NonNull List<PurityDebrisFormDto> debrisFormDtos,
       LocalDateTime updateTimestamp
   ) {
-    activityService.assertTestEditable(riaKey);
     activityService.touchActivityOrConflict(riaKey, updateTimestamp);
+    activityService.assertTestEditable(riaKey);
     SparLog.info("Updating purity debris with the riaKey: {}", riaKey);
 
     List<PurityDebrisEntity> debrisToSave = new ArrayList<>();
@@ -337,8 +337,8 @@ public class PurityTestService {
       @NonNull List<Integer> replicateNumbers,
       LocalDateTime updateTimestamp
   ) {
-    activityService.assertTestEditable(riaKey);
     activityService.touchActivityOrConflict(riaKey, updateTimestamp);
+    activityService.assertTestEditable(riaKey);
     SparLog.info("Deleting purity replicates with the riaKey: {} and replicateNumbers: {}",
         riaKey, replicateNumbers);
 
@@ -369,8 +369,8 @@ public class PurityTestService {
       @NonNull Integer replicateNumber,
       LocalDateTime updateTimestamp
   ) {
-    activityService.assertTestEditable(riaKey);
     activityService.touchActivityOrConflict(riaKey, updateTimestamp);
+    activityService.assertTestEditable(riaKey);
     SparLog.info("Deleting single purity replicate with the "
         + "riaKey: {} and replicateNumber: {}", riaKey, replicateNumber);
 
@@ -404,8 +404,8 @@ public class PurityTestService {
       @NonNull Integer debrisRank,
       LocalDateTime updateTimestamp
   ) {
-    activityService.assertTestEditable(riaKey);
     activityService.touchActivityOrConflict(riaKey, updateTimestamp);
+    activityService.assertTestEditable(riaKey);
     SparLog.info("Deleting single debris with the "
         + "riaKey: {}, replicateNumber: {} and rank: {}", riaKey, replicateNumber, debrisRank);
 

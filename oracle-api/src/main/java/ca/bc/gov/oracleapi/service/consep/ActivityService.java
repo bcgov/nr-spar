@@ -127,8 +127,9 @@ public class ActivityService {
   /**
    * Optimistic lock for edits that change child rows of a test (replicates, debris) and so have no
    * timestamp of their own: stamps the activity's update timestamp only if it still matches the
-   * one the caller read. Run it inside the caller's write transaction, after
-   * {@link #assertTestEditable(BigDecimal)}.
+   * one the caller read. Run it inside the caller's write transaction, before
+   * {@link #assertTestEditable(BigDecimal)}, so activity and test-result locks are acquired in the
+   * same order as germination-header and tray updates.
    *
    * @param riaKey the identifier key of the test
    * @param expectedUpdateTimestamp the activity updateTimestamp the client last read
