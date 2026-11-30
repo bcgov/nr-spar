@@ -13,6 +13,7 @@ import ca.bc.gov.oracleapi.exception.InvalidTestActivityKeyException;
 import ca.bc.gov.oracleapi.repository.consep.ActivityRepository;
 import ca.bc.gov.oracleapi.repository.consep.MccReplicatesRepository;
 import ca.bc.gov.oracleapi.repository.consep.TestResultRepository;
+import ca.bc.gov.oracleapi.response.ActivityMutationResult;
 import jakarta.transaction.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -263,12 +264,13 @@ public class MoistureContentService {
    * @param updateTimestamp the activity updateTimestamp the client last read (optimistic lock)
    */
   @Transactional
-  public void deleteMccReplicates(
+  public ActivityMutationResult<List<Integer>> deleteMccReplicates(
       @NonNull BigDecimal riaKey,
       @NonNull List<Integer> replicateNumbers,
       LocalDateTime updateTimestamp
   ) {
-    activityService.touchActivityOrConflict(riaKey, updateTimestamp);
+    LocalDateTime newTimestamp =
+        activityService.touchActivityAndGetTimestampOrConflict(riaKey, updateTimestamp);
     activityService.assertTestEditable(riaKey);
     SparLog.info("Deleting replicates with the riaKey: {} and replicateNumbers: {}",
         riaKey, replicateNumbers);
@@ -285,6 +287,7 @@ public class MoistureContentService {
     replicateRepository.deleteByRiaKeyAndReplicateNumbers(riaKey, replicateNumbers);
 
     SparLog.info("Replicates with riaKey {} ", riaKey + "deleted!");
+    return new ActivityMutationResult<>(replicateNumbers, newTimestamp);
   }
 
   /**
@@ -295,12 +298,13 @@ public class MoistureContentService {
    * @param updateTimestamp the activity updateTimestamp the client last read (optimistic lock)
    */
   @Transactional
-  public Optional<MoistureContentConesDto> deleteMccReplicate(
+  public ActivityMutationResult<Optional<MoistureContentConesDto>> deleteMccReplicate(
       @NonNull BigDecimal riaKey,
       @NonNull Integer replicateNumber,
       LocalDateTime updateTimestamp
   ) {
-    activityService.touchActivityOrConflict(riaKey, updateTimestamp);
+    LocalDateTime newTimestamp =
+        activityService.touchActivityAndGetTimestampOrConflict(riaKey, updateTimestamp);
     activityService.assertTestEditable(riaKey);
     SparLog.info("Deleting a replicate tables with the "
         + "riaKey: {} and replicateNumber: {}", riaKey, replicateNumber);
@@ -318,6 +322,6 @@ public class MoistureContentService {
     replicateRepository.reorderTestReplicateNumbers(riaKey);
 
     SparLog.info("Replicate {} with riaKey {} ", replicateNumber, riaKey + "deleted!");
-    return getMoistureConeContentData(riaKey);
+    return new ActivityMutationResult<>(getMoistureConeContentData(riaKey), newTimestamp);
   }
 }

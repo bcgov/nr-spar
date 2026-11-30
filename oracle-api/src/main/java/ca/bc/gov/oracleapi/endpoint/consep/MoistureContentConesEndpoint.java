@@ -4,6 +4,7 @@ import ca.bc.gov.oracleapi.config.SparLog;
 import ca.bc.gov.oracleapi.dto.consep.MccAutosaveFormDto;
 import ca.bc.gov.oracleapi.dto.consep.MoistureContentConesDto;
 import ca.bc.gov.oracleapi.entity.consep.ActivityEntity;
+import ca.bc.gov.oracleapi.response.ActivityMutationResult;
 import ca.bc.gov.oracleapi.response.EditConflictResponse;
 import ca.bc.gov.oracleapi.security.RoleAccessConfig;
 import ca.bc.gov.oracleapi.service.consep.ActivityService;
@@ -12,6 +13,7 @@ import ca.bc.gov.oracleapi.service.consep.TestResultService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -248,6 +250,10 @@ public class MoistureContentConesEndpoint {
       @ApiResponse(
           responseCode = "200",
           description = "The replicate entry was successfully deleted",
+          headers = @Header(
+              name = ActivityMutationResult.UPDATE_TIMESTAMP_HEADER,
+              description = "Updated activity version; send it with the next edit",
+              schema = @Schema(type = "string", example = "2024-05-01T10:20:30.123456")),
           content =
               @Content(
                    schema = @Schema(implementation = Void.class))),
@@ -271,7 +277,7 @@ public class MoistureContentConesEndpoint {
                   schema = @Schema(implementation = EditConflictResponse.class)))
   })
   @RoleAccessConfig({ "SPAR_TSC_SUBMITTER", "SPAR_TSC_SUPERVISOR" })
-  public Optional<MoistureContentConesDto> deleteReplicate(
+  public ResponseEntity<MoistureContentConesDto> deleteReplicate(
       @Parameter(
           name = "riaKey",
           in = ParameterIn.PATH,
@@ -293,8 +299,10 @@ public class MoistureContentConesEndpoint {
           required = true)
       @RequestParam(name = "updateTimestamp")
           String updateTimestamp) {
-    return moistureContentService.deleteMccReplicate(
-        riaKey, replicateNumber, ActivityVersionParameter.parse(updateTimestamp));
+    ActivityMutationResult<Optional<MoistureContentConesDto>> result =
+        moistureContentService.deleteMccReplicate(
+            riaKey, replicateNumber, ActivityVersionParameter.parse(updateTimestamp));
+    return result.toResponseEntity(result.body().orElse(null));
   }
 
   /**
@@ -311,6 +319,10 @@ public class MoistureContentConesEndpoint {
     @ApiResponse(
           responseCode = "200",
           description = "The replicate entry was successfully deleted",
+          headers = @Header(
+              name = ActivityMutationResult.UPDATE_TIMESTAMP_HEADER,
+              description = "Updated activity version; send it with the next edit",
+              schema = @Schema(type = "string", example = "2024-05-01T10:20:30.123456")),
           content =
               @Content(
                   schema = @Schema(implementation = Void.class))),
@@ -334,7 +346,7 @@ public class MoistureContentConesEndpoint {
                   schema = @Schema(implementation = EditConflictResponse.class)))
   })
   @RoleAccessConfig({ "SPAR_TSC_SUBMITTER", "SPAR_TSC_SUPERVISOR" })
-    public List<Integer> deleteReplicates(
+    public ResponseEntity<List<Integer>> deleteReplicates(
         @Parameter(
             name = "riaKey",
             in = ParameterIn.PATH,
@@ -356,9 +368,9 @@ public class MoistureContentConesEndpoint {
             required = true)
         @RequestParam(name = "updateTimestamp")
             String updateTimestamp) {
-    moistureContentService.deleteMccReplicates(
-        riaKey, replicateNumbers, ActivityVersionParameter.parse(updateTimestamp));
-    return replicateNumbers;
+    return moistureContentService.deleteMccReplicates(
+        riaKey, replicateNumbers, ActivityVersionParameter.parse(updateTimestamp))
+        .toResponseEntity();
   }
 
   /**

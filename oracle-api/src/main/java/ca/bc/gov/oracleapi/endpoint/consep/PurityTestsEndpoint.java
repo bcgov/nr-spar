@@ -6,6 +6,7 @@ import ca.bc.gov.oracleapi.dto.consep.PurityDebrisDto;
 import ca.bc.gov.oracleapi.dto.consep.PurityDebrisFormDto;
 import ca.bc.gov.oracleapi.dto.consep.PurityTestDto;
 import ca.bc.gov.oracleapi.entity.consep.ActivityEntity;
+import ca.bc.gov.oracleapi.response.ActivityMutationResult;
 import ca.bc.gov.oracleapi.response.EditConflictResponse;
 import ca.bc.gov.oracleapi.security.RoleAccessConfig;
 import ca.bc.gov.oracleapi.service.consep.ActivityService;
@@ -14,6 +15,7 @@ import ca.bc.gov.oracleapi.service.consep.TestResultService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.headers.Header;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -24,6 +26,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -252,6 +255,10 @@ public class PurityTestsEndpoint {
       @ApiResponse(
           responseCode = "200",
           description = "The replicate entry was successfully deleted",
+          headers = @Header(
+              name = ActivityMutationResult.UPDATE_TIMESTAMP_HEADER,
+              description = "Updated activity version; send it with the next edit",
+              schema = @Schema(type = "string", example = "2024-05-01T10:20:30.123456")),
           content =
               @Content(
                    schema = @Schema(implementation = Void.class))),
@@ -275,7 +282,7 @@ public class PurityTestsEndpoint {
                   schema = @Schema(implementation = EditConflictResponse.class)))
   })
   @RoleAccessConfig({ "SPAR_TSC_SUBMITTER", "SPAR_TSC_SUPERVISOR" })
-  public Integer deleteReplicate(
+  public ResponseEntity<Integer> deleteReplicate(
       @Parameter(
           name = "riaKey",
           in = ParameterIn.PATH,
@@ -297,9 +304,9 @@ public class PurityTestsEndpoint {
           required = true)
       @RequestParam(name = "updateTimestamp")
           String updateTimestamp) {
-    purityTestService.deleteSinglePurityReplicate(
-        riaKey, replicateNumber, ActivityVersionParameter.parse(updateTimestamp));
-    return replicateNumber;
+    return purityTestService.deleteSinglePurityReplicate(
+        riaKey, replicateNumber, ActivityVersionParameter.parse(updateTimestamp))
+        .toResponseEntity();
   }
 
   /**
@@ -316,6 +323,10 @@ public class PurityTestsEndpoint {
     @ApiResponse(
           responseCode = "200",
           description = "The replicate entry was successfully deleted",
+          headers = @Header(
+              name = ActivityMutationResult.UPDATE_TIMESTAMP_HEADER,
+              description = "Updated activity version; send it with the next edit",
+              schema = @Schema(type = "string", example = "2024-05-01T10:20:30.123456")),
           content =
               @Content(
                   schema = @Schema(implementation = Void.class))),
@@ -339,7 +350,7 @@ public class PurityTestsEndpoint {
                   schema = @Schema(implementation = EditConflictResponse.class)))
   })
   @RoleAccessConfig({ "SPAR_TSC_SUBMITTER", "SPAR_TSC_SUPERVISOR" })
-    public List<Integer> deleteReplicates(
+    public ResponseEntity<List<Integer>> deleteReplicates(
         @Parameter(
             name = "riaKey",
             in = ParameterIn.PATH,
@@ -361,9 +372,9 @@ public class PurityTestsEndpoint {
             required = true)
         @RequestParam(name = "updateTimestamp")
             String updateTimestamp) {
-    purityTestService.deletePurityReplicates(
-        riaKey, replicateNumbers, ActivityVersionParameter.parse(updateTimestamp));
-    return replicateNumbers;
+    return purityTestService.deletePurityReplicates(
+        riaKey, replicateNumbers, ActivityVersionParameter.parse(updateTimestamp))
+        .toResponseEntity();
   }
 
   /**
@@ -383,7 +394,13 @@ public class PurityTestsEndpoint {
   )
   @ApiResponses(
       value = {
-          @ApiResponse(responseCode = "200", description = "Field successfully updated"),
+          @ApiResponse(
+              responseCode = "200",
+              description = "Field successfully updated",
+              headers = @Header(
+                  name = ActivityMutationResult.UPDATE_TIMESTAMP_HEADER,
+                  description = "Updated activity version; send it with the next edit",
+                  schema = @Schema(type = "string", example = "2024-05-01T10:20:30.123456"))),
           @ApiResponse(responseCode = "400", description = "Invalid object"),
           @ApiResponse(responseCode = "404", description = "Replicate not found"),
           @ApiResponse(
@@ -392,7 +409,7 @@ public class PurityTestsEndpoint {
               content = @Content(schema = @Schema(implementation = EditConflictResponse.class)))
       })
   @RoleAccessConfig({ "SPAR_TSC_SUBMITTER", "SPAR_TSC_SUPERVISOR" })
-  public List<PurityDebrisDto> updateDebrisField(
+  public ResponseEntity<List<PurityDebrisDto>> updateDebrisField(
       @Parameter(
           name = "riaKey",
           in = ParameterIn.PATH,
@@ -412,7 +429,8 @@ public class PurityTestsEndpoint {
           String updateTimestamp) {
 
     return purityTestService.updateDebris(
-        riaKey, debrisFormDtos, ActivityVersionParameter.parse(updateTimestamp));
+        riaKey, debrisFormDtos, ActivityVersionParameter.parse(updateTimestamp))
+        .toResponseEntity();
   }
 
   /**
@@ -432,6 +450,10 @@ public class PurityTestsEndpoint {
       @ApiResponse(
           responseCode = "200",
           description = "The debris entry was successfully deleted",
+          headers = @Header(
+              name = ActivityMutationResult.UPDATE_TIMESTAMP_HEADER,
+              description = "Updated activity version; send it with the next edit",
+              schema = @Schema(type = "string", example = "2024-05-01T10:20:30.123456")),
           content =
               @Content(
                    schema = @Schema(implementation = Void.class))),
@@ -455,7 +477,7 @@ public class PurityTestsEndpoint {
                   schema = @Schema(implementation = EditConflictResponse.class)))
   })
   @RoleAccessConfig({ "SPAR_TSC_SUBMITTER", "SPAR_TSC_SUPERVISOR" })
-  public List<PurityDebrisDto> deleteDebris(
+  public ResponseEntity<List<PurityDebrisDto>> deleteDebris(
       @Parameter(
           name = "riaKey",
           in = ParameterIn.PATH,
@@ -485,6 +507,7 @@ public class PurityTestsEndpoint {
       @RequestParam(name = "updateTimestamp")
           String updateTimestamp) {
     return purityTestService.deletePurityDebris(
-        riaKey, replicateNumber, debrisRank, ActivityVersionParameter.parse(updateTimestamp));
+        riaKey, replicateNumber, debrisRank, ActivityVersionParameter.parse(updateTimestamp))
+        .toResponseEntity();
   }
 }

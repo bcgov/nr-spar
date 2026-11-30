@@ -143,6 +143,17 @@ public class ActivityService {
     }
   }
 
+  /**
+   * Touches an activity using its expected version and returns the timestamp written by the
+   * database. Must run inside the caller's write transaction.
+   */
+  public LocalDateTime touchActivityAndGetTimestampOrConflict(
+      @NonNull BigDecimal riaKey, LocalDateTime expectedUpdateTimestamp) {
+    touchActivityOrConflict(riaKey, expectedUpdateTimestamp);
+    return activityRepository.findUpdateTimestamp(riaKey).orElseThrow(
+        () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Activity not found"));
+  }
+
   /** A 404 if the activity is gone, otherwise the 409 carrying its current timestamp. */
   private ResponseStatusException activityLockFailure(BigDecimal riaKey) {
     Optional<LocalDateTime> current = activityRepository.findUpdateTimestamp(riaKey);
