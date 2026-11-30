@@ -22,7 +22,7 @@ type DrybackModalProps = {
   riaKey: string;
   summary: Summary;
   stratStartDt?: string;
-  /** Called once the latest edit is saved (or could not be), so the parent can refetch. */
+  /** Called once the latest edit is saved, or the user discards it, so the parent can refetch. */
   onClose: () => void;
 };
 
@@ -51,13 +51,16 @@ const DrybackEditor = ({
   riaKey, data, stratStartDt, registerFlush, onReload
 }: EditorProps) => {
   const [form, setForm] = useState<DrybackForm>(() => formFromData(data, stratStartDt));
+  // The last saved record: validation and stored times follow what is now persisted
+  // (a start date saved here can no longer be cleared). Storage MC stays the loaded one.
+  const [saved, setSaved] = useState(data);
   const timestampRef = useRef(data.updateTimestamp);
   const { isConflict, markConflict } = useActivityConflict();
   const [saveError, setSaveError] = useState<string>();
 
   const calc = useMemo(() => calculateDryback(form, data.storageMc), [form, data.storageMc]);
-  const errors = useMemo(() => validateDryback(form, data, calc), [form, data, calc]);
-  const payload = useMemo(() => buildDrybackPayload(form, data, calc), [form, data, calc]);
+  const errors = useMemo(() => validateDryback(form, saved, calc), [form, saved, calc]);
+  const payload = useMemo(() => buildDrybackPayload(form, saved, calc), [form, saved, calc]);
 
   const { status, flush } = useAutosave({
     data: payload,
@@ -73,8 +76,9 @@ const DrybackEditor = ({
         throw error;
       }
     },
-    onSaved: (saved, sent) => {
-      timestampRef.current = saved.updateTimestamp;
+    onSaved: (fresh, sent) => {
+      timestampRef.current = fresh.updateTimestamp;
+      setSaved({ ...fresh, storageMc: data.storageMc });
       setSaveError(undefined);
       return sent;
     },
@@ -157,7 +161,7 @@ const DrybackEditor = ({
             {display(
               'targetThirtyMoist',
               '30% M.C.',
-              formatCalc(calc.targetThirtyMoist ?? data.targetThirtyMoist ?? undefined, 3),
+              formatCalc(calc.targetThirtyMoist ?? saved.targetThirtyMoist ?? undefined, 3),
               errors.targetThirtyMoist
             )}
           </Column>
@@ -165,7 +169,7 @@ const DrybackEditor = ({
             {display(
               'targetThirtyFiveMoist',
               '35% M.C.',
-              formatCalc(calc.targetThirtyFiveMoist ?? data.targetThirtyFiveMoist ?? undefined, 3),
+              formatCalc(calc.targetThirtyFiveMoist ?? saved.targetThirtyFiveMoist ?? undefined, 3),
               errors.targetThirtyFiveMoist
             )}
           </Column>
@@ -213,11 +217,17 @@ const DrybackModal = ({
   });
   const flushRef = useRef<() => Promise<boolean>>(() => Promise.resolve(true));
   const [closing, setClosing] = useState(false);
+  // Set when Close could not save: the modal stays open, and only Discard drops the edits.
+  const [unsaved, setUnsaved] = useState(false);
 
   const close = async () => {
     setClosing(true);
-    await flushRef.current();
-    onClose();
+    if (await flushRef.current()) {
+      onClose();
+      return;
+    }
+    setUnsaved(true);
+    setClosing(false);
   };
 
   const { data } = query;
@@ -258,6 +268,9 @@ const DrybackModal = ({
         )}
       </ModalBody>
       <ModalFooter>
+        {unsaved && (
+          <Button kind="danger--tertiary" onClick={onClose}>Discard changes and close</Button>
+        )}
         <Button kind="tertiary" onClick={close} disabled={closing}>Close</Button>
       </ModalFooter>
     </ComposedModal>

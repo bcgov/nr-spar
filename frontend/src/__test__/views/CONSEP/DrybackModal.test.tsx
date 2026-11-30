@@ -83,7 +83,7 @@ describe('DrybackModal', () => {
     }));
   });
 
-  it('does not save an invalid value', async () => {
+  it('does not save an invalid value, and stays open until it is discarded', async () => {
     const onClose = renderModal();
     await waitFor(() => expect(valueOf('dryback-odwt')).toBe('16.458'));
 
@@ -91,7 +91,24 @@ describe('DrybackModal', () => {
     expect(screen.getByText('Enter a whole number from 0 to 999')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Close', { selector: 'button' }));
 
-    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    const discard = await screen.findByRole('button', { name: 'Discard changes and close' });
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(discard);
+    expect(onClose).toHaveBeenCalled();
     expect(putMock).not.toHaveBeenCalled();
+  });
+
+  it('validates against the last save, so a start date saved here cannot be cleared', async () => {
+    getMock.mockResolvedValue({ ...record, actualBeginDateTime: null });
+    renderModal();
+    await waitFor(() => expect(valueOf('dryback-odwt')).toBe('16.458'));
+    // The defaulted start date (strat start + 27) is saved by the first edit.
+    fireEvent.change(document.getElementById('dryback-drybackTime')!, { target: { value: '5' } });
+    fireEvent.click(screen.getByText('Close', { selector: 'button' }));
+    await waitFor(() => expect(putMock).toHaveBeenCalledTimes(1));
+    expect(putMock.mock.calls[0][1].actualBeginDateTime).toBe('2025-04-28T00:00:00');
+
+    fireEvent.change(document.getElementById('dryback-beginDate')!, { target: { value: '' } });
+    expect(await screen.findByText('A saved start date cannot be cleared')).toBeInTheDocument();
   });
 });

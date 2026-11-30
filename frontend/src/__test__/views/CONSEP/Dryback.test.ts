@@ -53,10 +53,11 @@ describe('dryback calculations', () => {
 });
 
 describe('dryback form', () => {
-  it('defaults empty dates to 27 days after the cold strat start', () => {
+  it('defaults an empty start date to 27 days after the cold strat start', () => {
     const form = formFromData(empty, '2026-10-01');
     expect(form.beginDate).toBe('2026-10-28');
-    expect(form.endDate).toBe('2026-10-28');
+    // Not the end: the same day at the same time is not after the start.
+    expect(form.endDate).toBeUndefined();
     expect(formFromData(legacy, '2026-10-01').beginDate).toBe('2025-05-10');
     const startOnly = { ...empty, actualBeginDateTime: '2026-10-05T09:00:00' };
     expect(formFromData(startOnly, '2026-10-01').endDate).toBeUndefined();
@@ -80,6 +81,9 @@ describe('dryback form', () => {
     expect(Object.keys(errors).sort()).toEqual(['drybackMoist', 'drybackTime', 'endDate']);
     const future = { ...formFromData(legacy), endDate: '2026-11-27' };
     expect(validateDryback(future, legacy, {}, TODAY).endDate).toBeDefined();
+    // The germination screen needs the end strictly after the start.
+    const sameDay = { ...formFromData(empty), beginDate: '2025-05-10', endDate: '2025-05-10' };
+    expect(validateDryback(sameDay, empty, {}, TODAY).endDate).toBe('End date must be after the start date');
   });
 
   it('flags a target weight over the column limit', () => {

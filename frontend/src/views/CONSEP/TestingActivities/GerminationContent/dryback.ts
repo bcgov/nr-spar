@@ -62,13 +62,14 @@ const round = (value: number | undefined, decimals: number) => (
 
 export const formFromData = (data: DrybackScreenType, stratStartDt?: string): DrybackForm => {
   // Only a record with no dates yet takes the default: next to a saved start date it
-  // could land before it.
+  // could land before it. Only the start: a same-day end at the same time is not after it,
+  // which the germination screen rejects for this RIA row.
   const defaultDate = stratStartDt && !data.actualBeginDateTime && !data.actualEndDateTime
     ? DateTime.fromISO(stratStartDt.slice(0, 10)).plus({ days: DEFAULT_DAYS_AFTER_STRAT }).toISODate() ?? undefined
     : undefined;
   return {
     beginDate: data.actualBeginDateTime?.slice(0, 10) ?? defaultDate,
-    endDate: data.actualEndDateTime?.slice(0, 10) ?? defaultDate,
+    endDate: data.actualEndDateTime?.slice(0, 10),
     dryWeight: toText(data.dryWeight),
     imbibedWeight: toText(data.imbibedWeight),
     drybackMoist: toText(data.drybackMoist),
@@ -147,9 +148,10 @@ export const validateDryback = (
     } else if (
       form.beginDate
       && withTime(form.endDate, data.actualEndDateTime ?? undefined)!
-        < withTime(form.beginDate, data.actualBeginDateTime ?? undefined)!
+        <= withTime(form.beginDate, data.actualBeginDateTime ?? undefined)!
     ) {
-      errors.endDate = 'End date cannot be before the start date';
+      // Strictly after, as the germination screen requires of the same RIA row.
+      errors.endDate = 'End date must be after the start date';
     }
   }
   return errors;

@@ -3,7 +3,7 @@ import React, {
 } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { AxiosError } from 'axios';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   FlexGrid, Row, Column, InlineNotification, TextInput, TextArea, Modal
 } from '@carbon/react';
@@ -121,6 +121,7 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
     () => {}
   );
 
+  const queryClient = useQueryClient();
   const headerQuery = useQuery({
     queryKey: ['germination-test-header', riaKey],
     queryFn: () => getGerminationTestHeader(riaKey ?? ''),
@@ -405,6 +406,9 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
       setReplicates(next);
       // Already saved by the PATCH: autosave must not see it as a pending edit.
       markSaved({ slots: slotsRef.current, replicates: next });
+      // And in the cache: a later dayZero change (a Dryback start date) reruns the
+      // replicate hydration from it, which would otherwise put the old toggle back.
+      queryClient.setQueryData(['test-replicates', riaKey], next);
     },
     onError: (error) => {
       if ((error as AxiosError).response?.status === 409) {
@@ -451,9 +455,15 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
     setShowDryback(true);
   };
 
-  const closeDryback = () => {
+  // The modal stays up (and this screen locked under it) until the header is reread, so no
+  // edit goes out with the pre-Dryback dates or RIA timestamp. A failed reread is treated
+  // like a conflict: editing stays locked until Reload.
+  const closeDryback = async () => {
+    const result = await headerQuery.refetch();
+    if (result.isError) {
+      markConflict();
+    }
     setShowDryback(false);
-    headerQuery.refetch();
   };
 
   const handleReloadOnConflict = async () => {
@@ -550,8 +560,9 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
       kind: 'tertiary',
       size: 'lg',
       icon: Humidity,
-      // Same lock as Calc: it moves the test's dates, so not once accepted.
-      disabled: isAccepted || isConflict,
+      // Same lock as Calc: it moves the test's dates, so not once accepted, nor while
+      // a Calc or Accept toggle is still working from the current dates.
+      disabled: isAccepted || isConflict || calcMutation.isPending || acceptMutation.isPending,
       action: openDryback
     }] : []),
     {
