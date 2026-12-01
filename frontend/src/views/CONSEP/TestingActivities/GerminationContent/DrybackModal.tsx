@@ -254,7 +254,7 @@ const DrybackModal = ({
 
   const { data } = query;
   return (
-    <ComposedModal open size="md" className="consep-dryback-modal" onClose={() => { close(); return false; }}>
+    <ComposedModal open size="md" className="consep-dryback-modal" onClose={() => { void close(); return false; }}>
       <ModalHeader title={`${summary.activity} Dryback Calculation`} />
       <ModalBody>
         <p className="dryback-summary">

@@ -53,7 +53,7 @@ export const parseNumber = (raw: string): number | null => {
   if (!trimmed) {
     return null;
   }
-  return /^\d*\.?\d*$/.test(trimmed) && trimmed !== '.' ? Number(trimmed) : NaN;
+  return /^(?:\d+(?:\.\d*)?|\.\d+)$/.test(trimmed) ? Number(trimmed) : Number.NaN;
 };
 
 const round = (value: number | undefined, decimals: number) => (
