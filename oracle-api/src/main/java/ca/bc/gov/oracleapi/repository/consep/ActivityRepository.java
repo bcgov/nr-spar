@@ -271,8 +271,8 @@ public interface ActivityRepository extends JpaRepository<ActivityEntity, BigDec
   /**
    * Retrieves dryback screen data for a given Request Item Activity key.
    * Joins Activity with the current accepted Moisture Content test result.
-   * Uses EXISTS subquery to find MC activities with accepted tests,
-   * ensuring at most one result row per Dryback activity (no non-unique-result exceptions).
+   * A seedlot can have several MC activities with a current accepted test, so only the
+   * newest of them (highest RIA key) is joined, keeping one row per Dryback activity.
    * The storageMc field will be null if no accepted MC test exists for this seedlot.
    *
    * @param riaKey the Request Item Activity SKEY
@@ -303,14 +303,17 @@ public interface ActivityRepository extends JpaRepository<ActivityEntity, BigDec
              a.updateTimestamp
       )
       FROM ActivityEntity a
-      LEFT JOIN ActivityEntity mcActivity 
-        ON mcActivity.seedlotNumber = a.seedlotNumber
-        AND mcActivity.activityTypeCode = 'MC'
-        AND EXISTS (
-          SELECT 1 FROM TestResultEntity tr
-          WHERE tr.riaKey = mcActivity.riaKey
-            AND tr.currentTest = -1
-            AND tr.acceptResult = -1
+      LEFT JOIN ActivityEntity mcActivity
+        ON mcActivity.riaKey = (
+          SELECT MAX(m.riaKey) FROM ActivityEntity m
+          WHERE m.seedlotNumber = a.seedlotNumber
+            AND m.activityTypeCode = 'MC'
+            AND EXISTS (
+              SELECT 1 FROM TestResultEntity tr
+              WHERE tr.riaKey = m.riaKey
+                AND tr.currentTest = -1
+                AND tr.acceptResult = -1
+            )
         )
       LEFT JOIN TestResultEntity t 
         ON t.riaKey = mcActivity.riaKey
