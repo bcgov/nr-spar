@@ -277,6 +277,12 @@ class DrybackSaveServiceTest {
   }
 
   @Test
+  void save_rejectsEndEqualToStart() {
+    storedFound();
+    assertBadRequest(dto(at(3, 4), at(3, 4)));
+  }
+
+  @Test
   void save_rejectsFutureEnd() {
     storedFound();
     assertBadRequest(dto(at(3, 4), LocalDateTime.now().plusDays(1)));

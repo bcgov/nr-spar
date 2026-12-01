@@ -297,5 +297,23 @@ class ActivityRepositoryTest {
     assertThat(result).isPresent();
     assertThat(result.get().getStorageMc()).isEqualByComparingTo(BigDecimal.valueOf(12.3));
   }
+
+  @Test
+  void findDrybackScreenDataByRiaSkey_shouldUseNewestMc_whenSeveralMcTestsAreCurrentAndAccepted() {
+    ActivityEntity drybackActivity = persistActivityWithType("00130", "G64", "G64", BEGIN, END);
+    ActivityEntity olderMc = persistActivityWithType("00130", "MC", "MC", BEGIN, END);
+    ActivityEntity newerMc = persistActivityWithType("00130", "MC", "MC", BEGIN, END);
+    entityManager.flush();
+
+    persistTestResult(olderMc.getRiaKey(), "MC", -1, -1, BigDecimal.valueOf(9.0));
+    persistTestResult(newerMc.getRiaKey(), "MC", -1, -1, BigDecimal.valueOf(10.4));
+    entityManager.flush();
+
+    Optional<DrybackScreenDto> result =
+        activityRepository.findDrybackScreenDataByRiaSkey(drybackActivity.getRiaKey());
+
+    assertThat(result).isPresent();
+    assertThat(result.get().getStorageMc()).isEqualByComparingTo(BigDecimal.valueOf(10.4));
+  }
 }
 
