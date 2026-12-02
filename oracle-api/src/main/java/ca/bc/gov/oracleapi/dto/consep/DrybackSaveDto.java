@@ -65,9 +65,8 @@ public record DrybackSaveDto(
     String riaComment,
 
     @NotNull
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss")
     @Schema(description = "The update_timestamp the client read; used for optimistic locking",
-        example = "2025-01-15T16:00:00")
+        example = "2025-01-15T16:00:00.123456")
     LocalDateTime updateTimestamp
 ) {
 

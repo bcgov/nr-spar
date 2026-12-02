@@ -10,6 +10,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -29,6 +31,7 @@ import ca.bc.gov.oracleapi.exception.InvalidTestActivityKeyException;
 import ca.bc.gov.oracleapi.repository.consep.ActivityRepository;
 import ca.bc.gov.oracleapi.repository.consep.MccReplicatesRepository;
 import ca.bc.gov.oracleapi.repository.consep.TestResultRepository;
+import ca.bc.gov.oracleapi.response.ActivityMutationResult;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Arrays;
@@ -42,6 +45,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -54,6 +58,8 @@ import org.springframework.web.server.ResponseStatusException;
  */
 @ExtendWith(MockitoExtension.class)
 class MoistureContentServiceTest {
+
+  private static final LocalDateTime UPDATE_TS = LocalDateTime.of(2024, 5, 1, 10, 15, 30);
 
   @Mock
   private ActivityRepository activityRepository;
@@ -78,6 +84,8 @@ class MoistureContentServiceTest {
   @BeforeEach
   void setUp() {
     riaKey = new BigDecimal("123");
+    lenient().when(activityService.touchActivityAndGetTimestampOrConflict(any(), any()))
+        .thenReturn(UPDATE_TS.plusNanos(123456000));
 
     activityEntity = new ActivityEntity();
     activityEntity.setTestCategoryCode("TEST");
@@ -283,7 +291,8 @@ class MoistureContentServiceTest {
         .deleteByRiaKeyAndReplicateNumbers(riaKey, replicateNumbers);
 
     // Act & Assert
-    assertDoesNotThrow(() -> moistureContentService.deleteMccReplicates(riaKey, replicateNumbers));
+    assertDoesNotThrow(
+        () -> moistureContentService.deleteMccReplicates(riaKey, replicateNumbers, UPDATE_TS));
 
     verify(replicateRepository).findByRiaKeyAndReplicateNumbers(riaKey, replicateNumbers);
     verify(replicateRepository).deleteByRiaKeyAndReplicateNumbers(riaKey, replicateNumbers);
@@ -301,7 +310,7 @@ class MoistureContentServiceTest {
 
     // Act & Assert
     assertThrows(InvalidTestActivityKeyException.class,
-        () -> moistureContentService.deleteMccReplicates(riaKey, replicateNumbers));
+        () -> moistureContentService.deleteMccReplicates(riaKey, replicateNumbers, UPDATE_TS));
 
     verify(replicateRepository).findByRiaKeyAndReplicateNumbers(riaKey, replicateNumbers);
     verify(replicateRepository, never()).deleteByRiaKeyAndReplicateNumbers(any(), any());
@@ -316,7 +325,7 @@ class MoistureContentServiceTest {
 
     // Act & Assert
     assertThrows(InvalidTestActivityKeyException.class,
-        () -> moistureContentService.deleteMccReplicates(riaKey, replicateNumbers));
+        () -> moistureContentService.deleteMccReplicates(riaKey, replicateNumbers, UPDATE_TS));
   }
 
   @Test
@@ -534,12 +543,14 @@ class MoistureContentServiceTest {
     when(replicateRepository.findByRiaKeyAndReplicateNumbers(eq(riaKey), anyList()))
         .thenReturn(Collections.emptyList()); // Return empty list after deletion
 
-    Optional<MoistureContentConesDto> result =
-        moistureContentService.deleteMccReplicate(riaKey, replicateNumber);
+    ActivityMutationResult<Optional<MoistureContentConesDto>> mutation =
+        moistureContentService.deleteMccReplicate(riaKey, replicateNumber, UPDATE_TS);
+    Optional<MoistureContentConesDto> result = mutation.body();
 
     assertNotNull(result);
     assertTrue(result.isPresent());
     assertTrue(result.get().replicatesList().isEmpty());
+    assertEquals(UPDATE_TS.plusNanos(123456000), mutation.updateTimestamp());
 
     verify(replicateRepository, times(1)).findSingleReplicate(riaKey, replicateNumber);
     verify(replicateRepository, times(1)).deleteByRiaKeyAndReplicateNumber(riaKey, replicateNumber);
@@ -557,7 +568,7 @@ class MoistureContentServiceTest {
         Optional.empty());
 
     assertThrows(InvalidTestActivityKeyException.class,
-        () -> moistureContentService.deleteMccReplicate(riaKey, replicateNumber));
+        () -> moistureContentService.deleteMccReplicate(riaKey, replicateNumber, UPDATE_TS));
 
     verify(replicateRepository, never()).deleteByRiaKeyAndReplicateNumber(any(), any());
   }
@@ -612,6 +623,9 @@ class MoistureContentServiceTest {
 
     assertEquals(updated, moistureContentService.autosave(riaKey, dto));
     verify(replicateRepository).saveAll(anyList());
+    InOrder order = inOrder(activityService);
+    order.verify(activityService).updateActivityField(riaKey, activity);
+    order.verify(activityService).assertTestEditable(riaKey);
   }
 
   @Test
@@ -635,9 +649,13 @@ class MoistureContentServiceTest {
         List.of(new MccReplicateFormDto(1, "A1", null, null, null, null, 1, null, null)));
     doThrow(new ResponseStatusException(HttpStatus.CONFLICT, "completed"))
         .when(activityService).assertTestEditable(riaKey);
+    when(activityService.updateActivityField(riaKey, dto.activity()))
+        .thenReturn(new ActivityEntity());
 
     assertThrows(ResponseStatusException.class, () -> moistureContentService.autosave(riaKey, dto));
-    verify(activityService, never()).updateActivityField(any(), any());
+    InOrder order = inOrder(activityService);
+    order.verify(activityService).updateActivityField(riaKey, dto.activity());
+    order.verify(activityService).assertTestEditable(riaKey);
     verify(replicateRepository, never()).saveAll(anyList());
   }
 
@@ -649,10 +667,15 @@ class MoistureContentServiceTest {
 
     // 409 specifically: without the guard these throw 404 (no replicate found) instead.
     assertEquals(HttpStatus.CONFLICT, assertThrows(ResponseStatusException.class,
-        () -> moistureContentService.deleteMccReplicates(riaKey, List.of(1, 2))).getStatusCode());
+        () -> moistureContentService.deleteMccReplicates(riaKey, List.of(1, 2), UPDATE_TS)).getStatusCode());
     assertEquals(HttpStatus.CONFLICT, assertThrows(ResponseStatusException.class,
-        () -> moistureContentService.deleteMccReplicate(riaKey, 1)).getStatusCode());
+        () -> moistureContentService.deleteMccReplicate(riaKey, 1, UPDATE_TS)).getStatusCode());
     verify(replicateRepository, never()).deleteByRiaKeyAndReplicateNumbers(any(), any());
     verify(replicateRepository, never()).deleteByRiaKeyAndReplicateNumber(any(), any());
+    InOrder order = inOrder(activityService);
+    order.verify(activityService).touchActivityAndGetTimestampOrConflict(riaKey, UPDATE_TS);
+    order.verify(activityService).assertTestEditable(riaKey);
+    order.verify(activityService).touchActivityAndGetTimestampOrConflict(riaKey, UPDATE_TS);
+    order.verify(activityService).assertTestEditable(riaKey);
   }
 }
