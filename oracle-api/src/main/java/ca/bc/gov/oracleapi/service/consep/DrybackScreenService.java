@@ -127,8 +127,10 @@ public class DrybackScreenService {
     if (begin.isAfter(now)) {
       throw badRequest("Start date/time cannot be in the future");
     }
-    if (end != null && end.isBefore(begin)) {
-      throw badRequest("End date/time cannot be before start date/time");
+    // Strictly after, as TestResultService requires of the same RIA row: an equal end would
+    // save here but block every later germination header save.
+    if (end != null && !end.isAfter(begin)) {
+      throw badRequest("End date/time must be after start date/time");
     }
     if (end != null && end.isAfter(now)) {
       throw badRequest("End date/time cannot be in the future");

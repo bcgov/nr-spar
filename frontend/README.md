@@ -58,6 +58,14 @@ CYPRESS_USERNAME=LOAD-3-TEST
 CYPRESS_PASSWORD=[password-here]
 ```
 
+Optional, local development only:
+
+```sh
+# Use a simulated Tree Seed Centre balance instead of a real one on scale screens.
+# Only applies to `npm start`; builds never include it. See src/mocks/scale/.
+VITE_SCALE_MOCK=true
+```
+
 ✅ You can export all environment variables from a .env file with this command (On Linux):
 
 ```sh
