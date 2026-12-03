@@ -219,6 +219,27 @@ export type RichSeedlotType = {
   bClassDetail?: SeedlotBclassDetailType | null
 }
 
+/**
+ * One row from POST /api/seedlots/search (SeedlotSearchResultDto on the backend).
+ * Timestamps are UTC local date-times without a zone, e.g. 2026-05-01T10:00:00.
+ */
+export type SeedlotSearchResultType = {
+  seedlotNumber: string,
+  statusCode: SeedlotStatusCode,
+  statusDescription: keyof typeof StatusColourMap,
+  geneticClassCode: string | null,
+  species: string,
+  applicantClientNumber: string,
+  applicantLocationCode: string,
+  intendedForCrownLand: boolean | null,
+  collectionStartDate: string | null,
+  declaredUserId: string | null,
+  declaredAt: string | null,
+  approvedAt: string | null,
+  createdAt: string,
+  updatedAt: string
+}
+
 export type SeedlotsReturnType = {
   seedlots: SeedlotType[],
   totalCount: number

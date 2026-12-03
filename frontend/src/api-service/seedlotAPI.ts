@@ -5,8 +5,10 @@ import { SeedlotPatchPayloadType, SeedlotRegPayloadType } from '../types/Seedlot
 import {
   RichSeedlotType, SeedlotAClassFullResponseType, SeedlotAClassSubmitType,
   SeedlotBClassFullFormType, SeedlotBClassProgressPayloadType, SeedlotBClassSubmitType,
-  SeedlotCreateResponseType, SeedlotProgressPayloadType, SeedlotsReturnType
+  SeedlotCreateResponseType, SeedlotProgressPayloadType, SeedlotSearchResultType,
+  SeedlotsReturnType
 } from '../types/SeedlotType';
+import { PageResponse, SearchRequest } from '../types/SearchTypes';
 import ApiConfig from './ApiConfig';
 import api from './api';
 
@@ -39,6 +41,15 @@ export const getSeedlotByClientId = (clientId: string, pageNumber: number, pageS
     }
   ));
 };
+
+/**
+ * Standard paginated seedlot search. The server restricts non-admins to their own
+ * client numbers; `signal` cancels a request that a newer search has replaced.
+ */
+export const searchSeedlots = (request: SearchRequest, signal?: AbortSignal) => (
+  api.post(`${ApiConfig.seedlots}/search`, request, false, signal)
+    .then((res): PageResponse<SeedlotSearchResultType> => res.data)
+);
 
 export const getSeedlotById = (seedlotNumber: string) => {
   const url = `${ApiConfig.seedlots}/${seedlotNumber}`;

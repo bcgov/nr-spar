@@ -39,7 +39,7 @@ export type SearchRequest<F extends string = string> = {
   sort?: SearchSortOrder<F>[],
   /** Zero-based page number. */
   page?: number,
-  /** Page size, max 100. */
+  /** Page size, max 250. */
   size?: number,
   /**
    * Return every match in one response, ignoring page and size (e.g. for exports).

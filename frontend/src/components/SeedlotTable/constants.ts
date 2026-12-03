@@ -56,6 +56,8 @@ export const TableText = {
   errorIcon: 'InProgressError',
   unknownIcon: 'WatsonHealthImageAvailabilityUnavailable',
   unknownTitle: 'Something went wrong...',
+  searchPlaceholder: 'Filter seedlot number, species, status, class, agency or user',
+  noSearchMatch: 'No seedlots match your search.',
   admin: {
     emptyTitle: 'All seedlots reviewed!',
     emptyDescription: 'All seedlots have been reviewed, good job! Seedltos that are waiting for approval will be show here once they are submitted.'

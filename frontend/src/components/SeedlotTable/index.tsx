@@ -1,26 +1,35 @@
-import React, { useContext, useEffect, useState } from 'react';
+import React, {
+  useContext, useEffect, useRef, useState
+} from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { DataTableSkeleton, Pagination } from '@carbon/react';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import EmptySection from '../EmptySection';
 import AuthContext from '../../contexts/AuthContext';
 import getVegCodes from '../../api-service/vegetationCodeAPI';
+import { searchSeedlots } from '../../api-service/seedlotAPI';
 import { THREE_HALF_HOURS, THREE_HOURS } from '../../config/TimeUnits';
-import { covertRawToDisplayObjArray } from '../../utils/SeedlotUtils';
-import { getSeedlotToReview } from '../../api-service/tscAdminAPI';
-import { getSeedlotByClientId } from '../../api-service/seedlotAPI';
-import { SeedlotDisplayType, SeedlotType } from '../../types/SeedlotType';
+import { searchResultToDisplayObj } from '../../utils/SeedlotUtils';
+import { SeedlotDisplayType } from '../../types/SeedlotType';
 import PaginationChangeType from '../../types/PaginationChangeType';
 import { getMultiOptList } from '../../utils/MultiOptionsUtils';
 
 import { TableText, PageSizesConfig } from './constants';
 import { TableProps } from './definitions';
+import {
+  MIN_SEARCH_LENGTH, SEARCH_DEBOUNCE_MS, SortDirection,
+  buildSeedlotSearchRequest, normalizeSearch
+} from './searchUtils';
 import SeedlotDataTable from './Table';
 
 import './styles.scss';
 
+/**
+ * Seedlot list shared by My Seedlots, Review Seedlots and the dashboard. Searching,
+ * sorting and paging all happen on the server (POST /api/seedlots/search).
+ */
 const SeedlotTable = (
   {
     userId,
@@ -35,9 +44,53 @@ const SeedlotTable = (
 
   const { selectedClientRoles } = useContext(AuthContext);
 
-  const [seedlotData, setSeedlotData] = useState<SeedlotDisplayType[]>([]);
   const [currPageNumber, setCurrPageNumber] = useState<number>(0);
   const [currPageSize, setCurrPageSize] = useState<number>(defaultPageSize ?? 10);
+  const [sortColumn, setSortColumn] = useState<keyof SeedlotDisplayType | null>(null);
+  const [sortDirection, setSortDirection] = useState<SortDirection>('NONE');
+  // What is in the box, and what was last sent to the server.
+  const [searchInput, setSearchInput] = useState<string>('');
+  const [appliedSearch, setAppliedSearch] = useState<string>('');
+
+  // A ref, so a debounce timer started on an earlier render compares against the latest value.
+  const appliedSearchRef = useRef<string>('');
+  const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const cancelPendingSearch = () => {
+    if (debounceTimer.current) {
+      clearTimeout(debounceTimer.current);
+      debounceTimer.current = null;
+    }
+  };
+
+  /** Sends the search now (Enter, or when typing pauses); a new search starts at page 1. */
+  const applySearch = (text: string) => {
+    cancelPendingSearch();
+    const normalized = normalizeSearch(text);
+    if (normalized !== appliedSearchRef.current) {
+      appliedSearchRef.current = normalized;
+      setAppliedSearch(normalized);
+      setCurrPageNumber(0);
+    }
+  };
+
+  /**
+   * Search once typing pauses. Clearing the box applies at once; text shorter than
+   * MIN_SEARCH_LENGTH waits for Enter.
+   */
+  const handleSearchChange = (text: string) => {
+    setSearchInput(text);
+    cancelPendingSearch();
+    const normalized = normalizeSearch(text);
+    if (!normalized) {
+      applySearch('');
+    } else if (normalized.length >= MIN_SEARCH_LENGTH) {
+      debounceTimer.current = setTimeout(() => applySearch(normalized), SEARCH_DEBOUNCE_MS);
+    }
+  };
+
+  // Drop a pending search if the table goes away.
+  useEffect(() => cancelPendingSearch, []);
 
   const vegCodeQuery = useQuery({
     queryKey: ['vegetation-codes'],
@@ -47,36 +100,55 @@ const SeedlotTable = (
     gcTime: THREE_HALF_HOURS // data is cached 3.5 hours then deleted
   });
 
-  const convertToTableObjs = (seedlots: SeedlotType[]) => {
-    if (vegCodeQuery.data) {
-      const converted = covertRawToDisplayObjArray(seedlots, vegCodeQuery.data);
-      setSeedlotData(converted);
-    }
-  };
+  const clientId = isTscAdmin ? undefined : selectedClientRoles?.clientId;
 
-  const queryKey = isTscAdmin
-    ? ['seedlots', { pageNumber: currPageNumber, pageSize: currPageSize }]
-    : ['seedlots', 'users', selectedClientRoles?.clientId, { pageNumber: currPageNumber, pageSize: currPageSize }];
-
-  const getAllSeedlotQueryByUser = useQuery({
-    queryKey,
-    queryFn: () => (
-      isTscAdmin
-        ? getSeedlotToReview(currPageNumber, currPageSize)
-        : getSeedlotByClientId(selectedClientRoles!.clientId, currPageNumber, currPageSize)
+  const searchQuery = useQuery({
+    queryKey: [
+      'seedlots',
+      'search',
+      {
+        clientId: clientId ?? null,
+        search: appliedSearch,
+        sortColumn,
+        sortDirection,
+        page: currPageNumber,
+        size: currPageSize
+      }
+    ],
+    queryFn: ({ signal }) => searchSeedlots(
+      buildSeedlotSearchRequest({
+        search: appliedSearch,
+        vegCodes: vegCodeQuery.data ?? [],
+        clientId,
+        sortColumn,
+        sortDirection,
+        page: currPageNumber,
+        size: currPageSize
+      }),
+      signal
     ),
-    enabled: userId.length > 0 && vegCodeQuery.isFetched,
+    enabled: userId.length > 0
+      && vegCodeQuery.isSuccess
+      && (isTscAdmin || !!clientId),
+    // Keep showing the current rows while the next search loads.
+    placeholderData: keepPreviousData,
     refetchOnMount: 'always'
   });
 
-  useEffect(() => {
-    if (
-      (getAllSeedlotQueryByUser.isFetched || getAllSeedlotQueryByUser.isFetchedAfterMount)
-      && getAllSeedlotQueryByUser.data
-    ) {
-      convertToTableObjs(getAllSeedlotQueryByUser.data.seedlots);
+  const seedlotData: SeedlotDisplayType[] = (searchQuery.data?.content ?? [])
+    .map((row) => searchResultToDisplayObj(row, vegCodeQuery.data ?? []));
+
+  const handleSort = (column: keyof SeedlotDisplayType) => {
+    let newDirection: SortDirection = 'NONE';
+    if (sortColumn !== column || sortDirection === 'NONE') {
+      newDirection = 'ASC';
+    } else if (sortDirection === 'ASC') {
+      newDirection = 'DESC';
     }
-  }, [getAllSeedlotQueryByUser.isFetched, getAllSeedlotQueryByUser.isFetchedAfterMount]);
+    setSortColumn(column);
+    setSortDirection(newDirection);
+    setCurrPageNumber(0);
+  };
 
   const handlePagination = (paginationObj: PaginationChangeType) => {
     setCurrPageNumber(paginationObj.page - 1); // index starts at 0 on java.
@@ -90,7 +162,7 @@ const SeedlotTable = (
       pageSize={currPageSize}
       pageSizes={PageSizesConfig}
       itemsPerPageText=""
-      totalItems={getAllSeedlotQueryByUser.data?.totalCount ?? 0}
+      totalItems={searchQuery.data?.page.totalElements ?? 0}
       onChange={
         (paginationObj: PaginationChangeType) => {
           handlePagination(paginationObj);
@@ -98,17 +170,11 @@ const SeedlotTable = (
       }
     />
   );
-  /**
-   * Show skeleton while fetching.
-   */
-  if (getAllSeedlotQueryByUser.isFetching || vegCodeQuery.isFetching) {
-    return <DataTableSkeleton showToolbar={false} showHeader={false} />;
-  }
 
   /**
    * If either query resulted in an error, show it.
    */
-  if (vegCodeQuery.isError || getAllSeedlotQueryByUser.isError) {
+  if (vegCodeQuery.isError || searchQuery.isError) {
     return (
       <div className="empty-recent-seedlots">
         <EmptySection
@@ -119,7 +185,7 @@ const SeedlotTable = (
               <>
                 {`${TableText.errorDescription}.`}
                 <br />
-                {getAllSeedlotQueryByUser.isError ? `Seedlot Request: ${getAllSeedlotQueryByUser.error}.` : null}
+                {searchQuery.isError ? `Seedlot Request: ${searchQuery.error}.` : null}
                 <br />
                 {vegCodeQuery.isError ? `VegCode Request: ${vegCodeQuery.error}` : null}
               </>
@@ -131,26 +197,17 @@ const SeedlotTable = (
   }
 
   /**
-   * Display fetched data
+   * Skeleton only for the first load. Later searches keep the table (and the search
+   * box, with its focus) on screen while they load.
    */
-  if (getAllSeedlotQueryByUser.isFetched && getAllSeedlotQueryByUser.data?.seedlots.length) {
-    return (
-      <SeedlotDataTable
-        seedlotData={seedlotData}
-        navigate={navigate}
-        isSortable={isSortable ?? false}
-        showSearch={showSearch ?? false}
-        showPagination={showPagination ?? false}
-        tablePagination={tablePagination()}
-        isTscAdmin={isTscAdmin}
-      />
-    );
+  if (vegCodeQuery.isPending || !searchQuery.data) {
+    return <DataTableSkeleton showToolbar={false} showHeader={false} />;
   }
 
   /**
-   * Fetched data successfully but it's empty.
+   * Nothing to show at all (not just nothing matching the search).
    */
-  if (getAllSeedlotQueryByUser.isFetched && !getAllSeedlotQueryByUser.data?.seedlots.length) {
+  if (!appliedSearch && searchQuery.data.page.totalElements === 0) {
     return (
       <div className="empty-recent-seedlots">
         <EmptySection
@@ -162,17 +219,23 @@ const SeedlotTable = (
     );
   }
 
-  /**
-   * Default case handler
-   */
   return (
-    <div className="empty-recent-seedlots">
-      <EmptySection
-        icon={TableText.unknownIcon}
-        title={TableText.unknownTitle}
-        description={TableText.errorDescription}
-      />
-    </div>
+    <SeedlotDataTable
+      seedlotData={seedlotData}
+      navigate={navigate}
+      isSortable={isSortable ?? false}
+      showSearch={showSearch ?? false}
+      showPagination={showPagination ?? false}
+      tablePagination={tablePagination()}
+      isTscAdmin={isTscAdmin}
+      sortColumn={sortColumn}
+      sortDirection={sortDirection}
+      onSort={handleSort}
+      searchValue={searchInput}
+      onSearchChange={handleSearchChange}
+      onSearchSubmit={applySearch}
+      isSearching={searchQuery.isFetching}
+    />
   );
 };
 
