@@ -4,7 +4,7 @@ package ca.bc.gov.oracleapi.search;
 public final class SearchLimits {
 
   public static final int DEFAULT_PAGE_SIZE = 20;
-  public static final int MAX_PAGE_SIZE = 100;
+  public static final int MAX_PAGE_SIZE = 250;
   public static final int MAX_PAGE_NUMBER = 10_000;
   /** Nesting levels, counting both nested groups and child-table {@code where} clauses. */
   public static final int MAX_FILTER_DEPTH = 5;

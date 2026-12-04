@@ -1,53 +1,178 @@
 import React from 'react';
-import { BrowserRouter } from 'react-router';
-import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import {
+  fireEvent, render, screen, waitFor
+} from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  beforeEach, describe, expect, it, vi
+} from 'vitest';
+
 import SeedlotTable from '../../components/SeedlotTable';
-import MySeedlotsItems from '../../mock-server/fixtures/MySeedlotsItems';
-import { formatDate } from '../../utils/DateUtils'
+import { TableText } from '../../components/SeedlotTable/constants';
+import AuthContext, { AuthContextData } from '../../contexts/AuthContext';
+import { searchSeedlots } from '../../api-service/seedlotAPI';
+import { SearchRequest } from '../../types/SearchTypes';
+import { SeedlotSearchResultType } from '../../types/SeedlotType';
 
-describe('Seedlot Table component', () => {
-  const listItems = MySeedlotsItems;
-  const tableHeaders: string[] = [
-    'Seedlot number',
-    'Lot class',
-    'Lot species',
-    'Form step',
-    'Status',
-    'Participants',
-    'Created at',
-    'Last modified',
-    'Approved at'
-  ];
+vi.mock('../../api-service/vegetationCodeAPI', () => ({
+  default: vi.fn(() => Promise.resolve([
+    { code: 'FDI', description: 'Interior Douglas-fir' },
+    { code: 'PLI', description: 'Lodgepole pine' }
+  ]))
+}));
 
-  beforeEach(() => {
-    render(
-      <BrowserRouter>
+vi.mock('../../api-service/seedlotAPI', () => ({
+  searchSeedlots: vi.fn()
+}));
+
+const searchMock = vi.mocked(searchSeedlots);
+
+const row: SeedlotSearchResultType = {
+  seedlotNumber: '63001',
+  statusCode: 'PND',
+  statusDescription: 'Pending',
+  geneticClassCode: 'A',
+  species: 'FDI',
+  applicantClientNumber: '00012797',
+  applicantLocationCode: '01',
+  intendedForCrownLand: true,
+  collectionStartDate: null,
+  declaredUserId: null,
+  declaredAt: null,
+  approvedAt: null,
+  createdAt: '2026-01-01T10:00:00',
+  updatedAt: '2026-05-01T10:00:00'
+};
+
+const pageOf = (content: SeedlotSearchResultType[]) => ({
+  content,
+  page: {
+    number: 0, size: 50, totalElements: content.length, totalPages: 1
+  }
+});
+
+/** The request body of the most recent search call. */
+const lastRequest = (): SearchRequest => searchMock.mock.calls.at(-1)![0];
+
+const renderTable = (isTscAdmin = false) => render(
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <AuthContext.Provider
+      value={{
+        selectedClientRoles: { clientId: '00012797', roles: [] }
+      } as unknown as AuthContextData}
+    >
+      <MemoryRouter>
         <SeedlotTable
-          elements={listItems}
-          headers={tableHeaders}
+          userId="IDIR\\JDOE"
+          isTscAdmin={isTscAdmin}
+          isSortable
+          showSearch
+          showPagination
+          defaultPageSize={50}
         />
-      </BrowserRouter>
-    );
+      </MemoryRouter>
+    </AuthContext.Provider>
+  </QueryClientProvider>
+);
+
+const searchBox = () => screen.getByPlaceholderText(TableText.searchPlaceholder);
+
+describe('SeedlotTable (server-side search, sort and paging)', () => {
+  beforeEach(() => {
+    searchMock.mockReset();
+    searchMock.mockResolvedValue(pageOf([row]));
   });
 
-  it('should render headers correctly', () => {
-    const headers = screen.getAllByRole('columnheader');
-    expect(headers).toHaveLength(tableHeaders.length);
-    headers.forEach((th, idx) => {
-      expect(th.textContent).toEqual(tableHeaders[idx]);
+  it('loads the first page for the selected client and shows the rows', async () => {
+    renderTable();
+
+    expect(await screen.findByText('63001')).toBeInTheDocument();
+    expect(screen.getByText('A-class')).toBeInTheDocument();
+    expect(lastRequest()).toEqual({
+      page: 0,
+      size: 50,
+      filter: {
+        logic: 'AND',
+        criteria: [{ field: 'applicantClientNumber', operator: 'EQ', values: ['00012797'] }]
+      }
     });
   });
 
-  it('should render columns correctly', () => {
-    const cells = screen.getAllByRole('cell');
-    expect(cells[0].textContent).toEqual('12456');
-    expect(cells[1].textContent).toEqual('A class');
-    expect(cells[2].textContent).toEqual('SX - Spruce Hybrid');
-    expect(cells[3].textContent).toEqual('Collection');
-    expect(cells[4].textContent).toEqual('Incomplete');
-    expect(cells[5]).toBeInTheDocument();
-    expect(formatDate(cells[6].textContent ? cells[6].textContent : "")).toEqual('October 10, 2021');
-    expect(formatDate(cells[7].textContent ? cells[7].textContent : "")).toEqual('December 24, 2022');
-    expect(cells[8].textContent).toEqual('--');
+  it('does not restrict TSC admins to a client', async () => {
+    renderTable(true);
+
+    await screen.findByText('63001');
+    expect(lastRequest()).toEqual({ page: 0, size: 50 });
+  });
+
+  it('searches once typing pauses', async () => {
+    renderTable();
+    await screen.findByText('63001');
+
+    fireEvent.change(searchBox(), { target: { value: 'Pending' } });
+
+    await waitFor(() => expect(lastRequest().filter?.groups).toHaveLength(1));
+    expect(lastRequest().filter?.groups?.[0].criteria).toContainEqual(
+      { field: 'q', operator: 'CONTAINS', values: ['pending'] }
+    );
+    expect(lastRequest().page).toBe(0);
+  });
+
+  it('waits for Enter before searching text shorter than three characters', async () => {
+    renderTable();
+    await screen.findByText('63001');
+    const callsBefore = searchMock.mock.calls.length;
+
+    fireEvent.change(searchBox(), { target: { value: 'sx' } });
+    await new Promise((resolve) => { setTimeout(resolve, 500); });
+    expect(searchMock.mock.calls.length).toBe(callsBefore);
+
+    fireEvent.keyDown(searchBox(), { key: 'Enter' });
+    await waitFor(() => expect(lastRequest().filter?.groups?.[0].criteria).toContainEqual(
+      { field: 'q', operator: 'CONTAINS', values: ['sx'] }
+    ));
+  });
+
+  it('cycles a column through ascending, descending and the server default', async () => {
+    renderTable();
+    await screen.findByText('63001');
+    const header = () => screen.getByText('Seedlot number');
+
+    fireEvent.click(header());
+    await waitFor(() => expect(lastRequest().sort)
+      .toEqual([{ field: 'seedlotNumber', direction: 'ASC' }]));
+
+    fireEvent.click(header());
+    await waitFor(() => expect(lastRequest().sort)
+      .toEqual([{ field: 'seedlotNumber', direction: 'DESC' }]));
+
+    fireEvent.click(header());
+    await waitFor(() => expect(lastRequest().sort).toBeUndefined());
+  });
+
+  it('shows the empty state when the user has no seedlots at all', async () => {
+    searchMock.mockResolvedValue(pageOf([]));
+    renderTable();
+
+    expect(await screen.findByText(TableText.emptyTitle)).toBeInTheDocument();
+  });
+
+  it('keeps the table and shows a no-match row when a search finds nothing', async () => {
+    renderTable();
+    await screen.findByText('63001');
+    searchMock.mockResolvedValue(pageOf([]));
+
+    fireEvent.change(searchBox(), { target: { value: 'zzz' } });
+
+    expect(await screen.findByText(TableText.noSearchMatch)).toBeInTheDocument();
+    expect(searchBox()).toBeInTheDocument();
+  });
+
+  it('shows an error when the search fails', async () => {
+    searchMock.mockRejectedValue(new Error('boom'));
+    renderTable();
+
+    expect(await screen.findByText(TableText.errorTitle)).toBeInTheDocument();
   });
 });
