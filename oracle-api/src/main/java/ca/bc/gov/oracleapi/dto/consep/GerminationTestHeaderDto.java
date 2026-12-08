@@ -199,6 +199,13 @@ public record GerminationTestHeaderDto(
             + " begin + soak + strat hours otherwise. Null until that date is known.",
         example = "2026-04-16"
     )
-    LocalDate dayZero
+    LocalDate dayZero,
+
+    @Schema(
+        description = "Derived, never stored (#2915): the accepted replicate(s) furthest from the"
+            + " test average when the replicate spread exceeds the tolerance, else null.",
+        example = "#1,#3"
+    )
+    String repsOutOfTolerance
 ) {
 }

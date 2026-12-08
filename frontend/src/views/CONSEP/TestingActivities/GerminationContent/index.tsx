@@ -8,7 +8,7 @@ import {
   FlexGrid, Row, Column, InlineNotification, TextInput, TextArea, Modal
 } from '@carbon/react';
 import {
-  Calculator, CheckmarkFilled, Humidity, Time
+  Calculator, Checkmark, CheckmarkFilled, Humidity, Time
 } from '@carbon/icons-react';
 
 import ROUTES from '../../../../routes/constants';
@@ -101,6 +101,7 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
   const [selectedSlot, setSelectedSlot] = useState<number | null>(null);
   const { isConflict, markConflict, clearConflict } = useActivityConflict();
   const [activityDates, setActivityDates] = useState<ActivityDatesType>({});
+  const [confirmComplete, setConfirmComplete] = useState(false);
   const markDatesSavedRef = useRef<(v: ActivityDatesType) => void>(() => {});
   const flushDatesRef = useRef<() => Promise<boolean>>(() => Promise.resolve(true));
 
@@ -445,6 +446,55 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
     calcMutation.mutate();
   };
 
+  // Complete PATCHes the header (the backend sets Test End to now when it is empty). Through the
+  // query cache so the dates rehydrate with that end date; nothing is pending, it all flushed.
+  const completeMutation = useMutation({
+    mutationFn: (fresh: GerminationTestHeaderType) => patchGerminationTest(riaKey ?? '', {
+      ...buildHeaderUpdate(fresh, activityDatesFromHeader(fresh)),
+      testCompleteInd: true
+    }),
+    onSuccess: (response) => {
+      headerRef.current = response;
+      queryClient.setQueryData(['germination-test-header', riaKey], response);
+      setAlert(null);
+    },
+    onError: (error) => {
+      const axiosError = error as AxiosError<{ message?: string }>;
+      if (axiosError.response?.status === 409) {
+        markConflict();
+        return;
+      }
+      setAlert({
+        isSuccess: false,
+        message: `Could not complete the test: ${axiosError.response?.data?.message ?? axiosError.message}`
+      });
+    }
+  });
+
+  // Out of tolerance only warns (#2915): there is no override box any more (#2682), so a hard
+  // block would leave such a test impossible to complete.
+  const handleComplete = async () => {
+    if (
+      Object.keys(validationErrors).length > 0
+      || !(await flushDatesRef.current())
+      || !(await flush())
+    ) {
+      setAlert({ isSuccess: false, message: 'Fix the errors on this test before completing it.' });
+      return;
+    }
+    // Reread: the tolerance is derived from the counts just saved.
+    const result = await headerQuery.refetch();
+    if (!result.data || result.isError) {
+      setAlert({ isSuccess: false, message: 'Could not reload the test before completing it.' });
+      return;
+    }
+    if (result.data.repsOutOfTolerance) {
+      setConfirmComplete(true);
+    } else {
+      completeMutation.mutate(result.data);
+    }
+  };
+
   // The modal saves the same RIA row (begin/end dates, update timestamp): this screen's
   // pending saves go first, and the header is reread after, so its next PATCH is not a 409.
   const openDryback = async () => {
@@ -553,6 +603,16 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
       disabled: isAccepted || isConflict || calcMutation.isPending || acceptMutation.isPending,
       action: handleCalculate
     },
+    {
+      id: 'germination-complete',
+      text: 'Complete test',
+      kind: 'tertiary',
+      size: 'lg',
+      icon: Checkmark,
+      disabled: isCompleted || isAccepted || isConflict || completeMutation.isPending
+        || calcMutation.isPending || acceptMutation.isPending,
+      action: handleComplete
+    },
     // Business rule: the dryback screen is for G64 tests only.
     ...(header?.activityTypeCd === 'G64' ? [{
       id: 'germination-dryback',
@@ -623,6 +683,23 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
               />
             )}
           </Modal>
+          <Modal
+            open={confirmComplete}
+            danger
+            size="sm"
+            modalHeading="Replicates out of tolerance"
+            primaryButtonText="Complete anyway"
+            secondaryButtonText="Cancel"
+            onRequestClose={() => setConfirmComplete(false)}
+            onRequestSubmit={() => {
+              setConfirmComplete(false);
+              completeMutation.mutate(headerRef.current!);
+            }}
+          >
+            <p>
+              {`Replicate(s) ${header.repsOutOfTolerance ?? ''} are out of tolerance. Complete the test anyway?`}
+            </p>
+          </Modal>
           {showDryback && riaKey && (
             <DrybackModal
               riaKey={riaKey}
@@ -652,8 +729,8 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
           </Row>
           {/* The Figma result panel, between the summary and the tables: a row of
               small fields over the comments, drawn with the moisture screen's input
-              style. Only GV and PV are in scope (#2756); Category, Rank, Reps out of
-              tolerance and Germinator ID join this row in their own tickets. */}
+              style. GV and PV (#2756), Reps out of tolerance (#2915); Category, Rank and
+              Germinator ID join this row in their own tickets. */}
           <Row className="consep-germination-content-results">
             <Column>
               <div className="germ-result-panel">
@@ -672,6 +749,15 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
                       id="germ-header-pv"
                       labelText="PV"
                       value={formatPeakValue(header.peakValueGrmPct, header.peakValueNoDays)}
+                      readOnly
+                      size="sm"
+                    />
+                  </div>
+                  <div className="germ-result-field germ-result-field-wide">
+                    <TextInput
+                      id="germ-header-reps-out-of-tolerance"
+                      labelText="Reps out of tolerance"
+                      value={header.repsOutOfTolerance ?? ''}
                       readOnly
                       size="sm"
                     />
