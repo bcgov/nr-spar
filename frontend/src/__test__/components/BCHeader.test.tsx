@@ -4,9 +4,15 @@ import { render } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import BCHeader from '../../components/BCHeader';
 import { ThemePreference } from '../../utils/ThemePreference';
-import { describe, it, expect } from 'vitest';
+import {
+  describe, it, expect, vi
+} from 'vitest';
 import AuthContext, { AuthContextData } from '../../contexts/AuthContext';
 import authContextMock from '../__mocks__/authContextMock';
+
+// The header shows the app version and zone from env, which differ between
+// machines and CI; pin an empty env so the snapshot is the same everywhere.
+vi.mock('../../env', () => ({ env: {} }));
 
 const headerAuthContext = {
   ...authContextMock,
