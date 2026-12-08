@@ -86,6 +86,10 @@ public interface Provider {
     return List.of();
   }
 
+  default List<CodeDescriptionDto> getAllSeedCoastAreas() {
+    return List.of();
+  }
+
   default Optional<String> getSpzCoastInteriorCode(String spzCode) {
     return Optional.empty();
   }

@@ -32,9 +32,9 @@ class SeedCoastAreaCodeEntityRepositoryTest {
   @DisplayName("findAllTest")
   @Sql(scripts = {"classpath:scripts/SeedCoastAreaRepositoryTest_findAllTest.sql"})
   void findAllTest() {
+    // The script also inserts a not-yet-effective (F) and an expired (X) area; both are left out.
     List<CodeDescriptionDto> areas = seedCoastAreaRepository.findAllValid();
 
-    Assertions.assertFalse(areas.isEmpty());
     Assertions.assertEquals(2, areas.size());
 
     CodeDescriptionDto north = areas.get(0);
