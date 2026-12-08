@@ -1,6 +1,7 @@
 import React from 'react';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import {
+  Button,
   TableHead,
   TableRow,
   Table,
@@ -36,7 +37,9 @@ const SeedlotDataTable = (
     searchValue,
     onSearchChange,
     onSearchSubmit,
-    isSearching
+    isSearching,
+    searchFailed,
+    onRetry
   }: SeedlotDataTableProps
 ) => {
   const visibleHeaders = HeaderConfig.filter(
@@ -115,7 +118,22 @@ const SeedlotDataTable = (
         </TableHead>
         <TableBody>
           {
-            seedlotData.length === 0
+            searchFailed
+              ? (
+                <TableRow>
+                  <TableCell colSpan={visibleHeaders.length} id="seedlot-table-search-error">
+                    {TableText.searchError}
+                    {' '}
+                    <Button kind="ghost" size="sm" onClick={onRetry}>
+                      {TableText.retryLabel}
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              )
+              : null
+          }
+          {
+            !searchFailed && seedlotData.length === 0
               ? (
                 <TableRow>
                   <TableCell colSpan={visibleHeaders.length} id="seedlot-table-no-match">

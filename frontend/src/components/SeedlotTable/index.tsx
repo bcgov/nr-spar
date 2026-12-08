@@ -135,6 +135,10 @@ const SeedlotTable = (
     refetchOnMount: 'always'
   });
 
+  // Once a search has succeeded, later failures keep the table (and search box) on screen.
+  const [hasLoaded, setHasLoaded] = useState<boolean>(false);
+  if (searchQuery.isSuccess && !hasLoaded) setHasLoaded(true);
+
   const seedlotData: SeedlotDisplayType[] = (searchQuery.data?.content ?? [])
     .map((row) => searchResultToDisplayObj(row, vegCodeQuery.data ?? []));
 
@@ -172,9 +176,10 @@ const SeedlotTable = (
   );
 
   /**
-   * If either query resulted in an error, show it.
+   * Full-page error only when nothing has loaded yet. A later failed page or search
+   * shows an error row in the table instead, so the user can change the search or retry.
    */
-  if (vegCodeQuery.isError || searchQuery.isError) {
+  if (vegCodeQuery.isError || (searchQuery.isError && !hasLoaded)) {
     return (
       <div className="empty-recent-seedlots">
         <EmptySection
@@ -200,14 +205,20 @@ const SeedlotTable = (
    * Skeleton only for the first load. Later searches keep the table (and the search
    * box, with its focus) on screen while they load.
    */
-  if (vegCodeQuery.isPending || !searchQuery.data) {
+  if (vegCodeQuery.isPending || (!searchQuery.data && !searchQuery.isError)) {
     return <DataTableSkeleton showToolbar={false} showHeader={false} />;
   }
 
   /**
-   * Nothing to show at all (not just nothing matching the search).
+   * Nothing to show at all (not just nothing matching the search). Placeholder data is
+   * the previous result (e.g. an empty search while the cleared search loads), so it
+   * doesn't count.
    */
-  if (!appliedSearch && searchQuery.data.page.totalElements === 0) {
+  if (
+    !appliedSearch
+    && !searchQuery.isPlaceholderData
+    && searchQuery.data?.page.totalElements === 0
+  ) {
     return (
       <div className="empty-recent-seedlots">
         <EmptySection
@@ -235,6 +246,8 @@ const SeedlotTable = (
       onSearchChange={handleSearchChange}
       onSearchSubmit={applySearch}
       isSearching={searchQuery.isFetching}
+      searchFailed={searchQuery.isError}
+      onRetry={() => searchQuery.refetch()}
     />
   );
 };

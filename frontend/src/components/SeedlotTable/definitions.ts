@@ -28,7 +28,10 @@ export interface SeedlotDataTableProps {
   onSearchChange: (text: string) => void,
   onSearchSubmit: (text: string) => void,
   /** A newer page or search is loading; the rows shown are the previous result. */
-  isSearching?: boolean
+  isSearching?: boolean,
+  /** The latest page or search failed: show an error row with a retry in place of the rows. */
+  searchFailed?: boolean,
+  onRetry?: () => void
 }
 
 export type HeaderObj = {

@@ -169,10 +169,55 @@ describe('SeedlotTable (server-side search, sort and paging)', () => {
     expect(searchBox()).toBeInTheDocument();
   });
 
-  it('shows an error when the search fails', async () => {
+  it('does not show the empty state while a cleared search loads', async () => {
+    renderTable();
+    await screen.findByText('63001');
+    searchMock.mockResolvedValue(pageOf([]));
+
+    fireEvent.change(searchBox(), { target: { value: 'zzz' } });
+    await screen.findByText(TableText.noSearchMatch);
+
+    // A new sort, so the unfiltered query for it is not cached.
+    fireEvent.click(screen.getByText('Seedlot number'));
+    await waitFor(() => expect(lastRequest().sort)
+      .toEqual([{ field: 'seedlotNumber', direction: 'ASC' }]));
+    await waitFor(() => expect(screen.getByRole('table')).toHaveAttribute('aria-busy', 'false'));
+
+    let resolveCleared: (value: ReturnType<typeof pageOf>) => void = () => {};
+    searchMock.mockImplementation(() => new Promise((resolve) => { resolveCleared = resolve; }));
+
+    fireEvent.change(searchBox(), { target: { value: '' } });
+    await waitFor(() => expect(lastRequest().filter?.groups).toBeUndefined());
+
+    expect(screen.queryByText(TableText.emptyTitle)).not.toBeInTheDocument();
+    expect(searchBox()).toBeInTheDocument();
+
+    resolveCleared(pageOf([row]));
+    expect(await screen.findByText('63001')).toBeInTheDocument();
+  });
+
+  it('shows a full-page error when the first load fails', async () => {
     searchMock.mockRejectedValue(new Error('boom'));
     renderTable();
 
     expect(await screen.findByText(TableText.errorTitle)).toBeInTheDocument();
+  });
+
+  it('keeps the search box and offers a retry when a later search fails', async () => {
+    renderTable();
+    await screen.findByText('63001');
+    searchMock.mockRejectedValue(new Error('boom'));
+
+    fireEvent.change(searchBox(), { target: { value: 'zzz' } });
+
+    expect(await screen.findByText(TableText.searchError)).toBeInTheDocument();
+    expect(screen.queryByText(TableText.errorTitle)).not.toBeInTheDocument();
+    expect(searchBox()).toBeInTheDocument();
+
+    searchMock.mockResolvedValue(pageOf([row]));
+    fireEvent.click(screen.getByText(TableText.retryLabel));
+
+    expect(await screen.findByText('63001')).toBeInTheDocument();
+    expect(screen.queryByText(TableText.searchError)).not.toBeInTheDocument();
   });
 });

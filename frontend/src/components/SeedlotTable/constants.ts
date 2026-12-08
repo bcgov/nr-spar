@@ -58,6 +58,8 @@ export const TableText = {
   unknownTitle: 'Something went wrong...',
   searchPlaceholder: 'Filter seedlot number, species, status, class, agency or user',
   noSearchMatch: 'No seedlots match your search.',
+  searchError: 'Could not load seedlots. Change the search or try again.',
+  retryLabel: 'Try again',
   admin: {
     emptyTitle: 'All seedlots reviewed!',
     emptyDescription: 'All seedlots have been reviewed, good job! Seedltos that are waiting for approval will be show here once they are submitted.'
