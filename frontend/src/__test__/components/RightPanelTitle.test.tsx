@@ -19,7 +19,7 @@ describe('the right panel title component', () => {
       <RightPanelTitle title="Test Title" closeFn={func} />
     );
 
-    const button = screen.getAllByRole('button')[1];
+    const button = screen.getByRole('button', { name: 'Close' });
     fireEvent.click(button);
     expect(func).toBeCalled();
   });

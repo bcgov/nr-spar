@@ -1,32 +1,57 @@
 import React from 'react';
-import { BrowserRouter } from 'react-router';
+import { BrowserRouter } from 'react-router-dom';
 import { render } from '@testing-library/react';
-import renderer from 'react-test-renderer';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import BCHeader from '../../components/BCHeader';
 import { ThemePreference } from '../../utils/ThemePreference';
 import { describe, it, expect } from 'vitest';
+import AuthContext, { AuthContextData } from '../../contexts/AuthContext';
+import authContextMock from '../__mocks__/authContextMock';
+
+const headerAuthContext = {
+  ...authContextMock,
+  user: {
+    displayName: 'Test User',
+    email: 'test.user@example.com',
+    firstName: 'Test',
+    lastName: 'User',
+    providerUsername: 'IDIR\\TUSER',
+    name: 'Test User',
+    // No roles, so the organization panel makes no requests.
+    clientRoles: [],
+    provider: 'idir',
+    jwtToken: 'anything',
+    userId: 'IDIR\\TUSER'
+  },
+  // A client name keeps UserButton from fetching it.
+  selectedClientRoles: { clientId: '00012797', roles: [], clientName: 'Test Client' }
+} as unknown as AuthContextData;
+
+const withProviders = (children: React.ReactNode) => (
+  <QueryClientProvider client={new QueryClient()}>
+    <AuthContext.Provider value={headerAuthContext}>
+      <BrowserRouter>
+        {children}
+      </BrowserRouter>
+    </AuthContext.Provider>
+  </QueryClientProvider>
+);
 
 describe('the Header component', () => {
   it('should have the correct title', () => {
     const { getByTestId } = render(
-      <BrowserRouter>
+      withProviders(
         <ThemePreference>
           <BCHeader />
         </ThemePreference>
-      </BrowserRouter>
+      )
     );
 
     expect(getByTestId('header-name').textContent).toBe('SPAR Seed Planning and Registry System');
   });
 
   it('should match the snapshot', () => {
-    const tree = renderer
-      .create(
-        <BrowserRouter>
-          <BCHeader />
-        </BrowserRouter>
-      )
-      .toJSON();
-    expect(tree).toMatchSnapshot();
+    const { asFragment } = render(withProviders(<BCHeader />));
+    expect(asFragment()).toMatchSnapshot();
   });
 });
