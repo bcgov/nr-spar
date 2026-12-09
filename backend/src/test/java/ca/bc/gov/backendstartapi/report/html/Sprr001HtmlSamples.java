@@ -46,7 +46,7 @@ public final class Sprr001HtmlSamples {
     r.setRadiusOfCollectionArea(new BigDecimal("2.5"));
     r.setCaptureMethod("GPS");
     r.setSpzOfCollectionAreaDesc("M - Maritime");
-    r.setGeoArea("Vancouver Island");
+    r.setGeoArea("South Coast");
     r.setCollectionSpzInd("Y");
     r.setBgcZoneCode("CWH");
     r.setBgcSubzoneCode("xm");

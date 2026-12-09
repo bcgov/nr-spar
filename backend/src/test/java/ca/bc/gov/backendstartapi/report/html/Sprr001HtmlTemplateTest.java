@@ -79,6 +79,34 @@ class Sprr001HtmlTemplateTest {
   }
 
   @Test
+  @DisplayName("a migrated lot's geographic area prints beside a half-width SPZ cell")
+  void renderHtml_withGeoArea_showsGeographicArea() {
+    Sprr001ReportData data = Sprr001HtmlSamples.classB();
+    data.mainRow().setGeoArea("North Coast");
+    Sprr001HtmlModel model = Sprr001HtmlModel.from(data, "63001", "JSMITH", PRINTED, "");
+
+    String html = renderer.renderHtml(Sprr001HtmlReportService.TEMPLATE, Map.of("m", model));
+
+    assertThat(html)
+        .contains("Geographic Area (if SPZ=M):")
+        .contains("colspan=\"3\"><span class=\"lbl\">SPZ of Collection Area:");
+  }
+
+  @Test
+  @DisplayName("without a geographic area the field is hidden and SPZ takes its columns")
+  void renderHtml_withoutGeoArea_hidesGeographicArea() {
+    Sprr001ReportData data = Sprr001HtmlSamples.classB();
+    data.mainRow().setGeoArea(null);
+    Sprr001HtmlModel model = Sprr001HtmlModel.from(data, "63001", "JSMITH", PRINTED, "");
+
+    String html = renderer.renderHtml(Sprr001HtmlReportService.TEMPLATE, Map.of("m", model));
+
+    assertThat(html)
+        .doesNotContain("Geographic Area")
+        .contains("colspan=\"6\"><span class=\"lbl\">SPZ of Collection Area:");
+  }
+
+  @Test
   @DisplayName("template output escapes data, so values cannot inject markup")
   void renderHtml_escapesValues() {
     Sprr001ReportData data = Sprr001HtmlSamples.classB();
