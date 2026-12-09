@@ -37,6 +37,7 @@ import { GermTrayColumn } from './definitions';
 import useAutosave from '../../../../../hooks/useAutosave';
 import SaveStatus from '../../../../../components/CONSEP/SaveStatus';
 import useActivityConflict from '../../hooks/useActivityConflict';
+import isEditConflict from '../../hooks/isEditConflict';
 import './styles.scss';
 
 const BREAD_CRUMB_ITEMS = [{ name: 'CONSEP', path: ROUTES.CONSEP_FAVOURITE_ACTIVITIES }];
@@ -126,7 +127,7 @@ const MaintainGermTrayPage = () => {
     }) => assignGerminatorId(germinatorTrayId, germinatorId, revisionCount),
     // Failures show as SaveStatus "Not saved" (or the conflict state on 409), not as a toast.
     onError: (error: any) => {
-      if (error?.response?.status === 409) {
+      if (isEditConflict(error)) {
         markConflict();
       }
     }
@@ -227,7 +228,7 @@ const MaintainGermTrayPage = () => {
       }
     },
     onError: (error: any) => {
-      if (error?.response?.status === 409) {
+      if (isEditConflict(error)) {
         markConflict();
         return;
       }
@@ -279,7 +280,7 @@ const MaintainGermTrayPage = () => {
       }
     },
     onError: (error: any) => {
-      if (error?.response?.status === 409) {
+      if (isEditConflict(error)) {
         markConflict();
         return;
       }

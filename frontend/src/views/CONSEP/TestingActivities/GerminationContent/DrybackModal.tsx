@@ -11,6 +11,7 @@ import { DrybackScreenType } from '../../../../types/consep/DrybackType';
 import useAutosave from '../../../../hooks/useAutosave';
 import SaveStatus from '../../../../components/CONSEP/SaveStatus';
 import useActivityConflict from '../hooks/useActivityConflict';
+import isEditConflict from '../hooks/isEditConflict';
 import GermDatePicker from './GermDatePicker';
 import {
   DrybackForm, buildDrybackPayload, calculateDryback, formatCalc, formFromData, validateDryback
@@ -72,7 +73,7 @@ const DrybackEditor = ({
       try {
         return await putDryback(riaKey, { ...body, updateTimestamp: timestampRef.current });
       } catch (error) {
-        if ((error as AxiosError).response?.status === 409) {
+        if (isEditConflict(error)) {
           markConflict();
         } else {
           setSaveError(errorMessage(error));

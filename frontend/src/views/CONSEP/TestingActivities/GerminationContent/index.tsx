@@ -22,6 +22,7 @@ import {
 } from '../../../../types/consep/GerminationType';
 import useAutosave from '../../../../hooks/useAutosave';
 import useActivityConflict from '../hooks/useActivityConflict';
+import isEditConflict from '../hooks/isEditConflict';
 
 import Breadcrumbs from '../../../../components/Breadcrumbs';
 import PageTitle from '../../../../components/PageTitle';
@@ -286,7 +287,7 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
     },
     onError: (error) => {
       // Other failures show as SaveStatus "Not saved", not as a toast.
-      if ((error as AxiosError).response?.status === 409) {
+      if (isEditConflict(error)) {
         markConflict();
       }
     }
@@ -411,7 +412,7 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
       queryClient.setQueryData(['test-replicates', riaKey], next);
     },
     onError: (error) => {
-      if ((error as AxiosError).response?.status === 409) {
+      if (isEditConflict(error)) {
         markConflict();
         return;
       }
@@ -492,7 +493,7 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
     },
     onError: (error) => {
       const axiosError = error as AxiosError<{ message?: string }>;
-      if (axiosError.response?.status === 409) {
+      if (isEditConflict(error)) {
         markConflict();
         return;
       }

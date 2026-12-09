@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { AxiosError, AxiosResponse } from 'axios';
+import { AxiosResponse } from 'axios';
 
 import useAutosave from '../../../../hooks/useAutosave';
 import testingActivitiesAPI from '../../../../api-service/consep/testingActivitiesAPI';
@@ -8,6 +8,7 @@ import {
   ActivityRecordType, ReplicateType, TestingTypes
 } from '../../../../types/consep/TestingActivityType';
 import useActivityConflict from './useActivityConflict';
+import isEditConflict from './isEditConflict';
 import { isDateRangeOrdered } from './dateRange';
 
 type Snapshot = { activityRecord: ActivityRecordType; replicates: ReplicateType[] };
@@ -38,7 +39,7 @@ const useTestAutosave = (
     ),
     // Other failures show as SaveStatus "Not saved", not as a toast.
     onError: (error) => {
-      if ((error as AxiosError).response?.status === 409) {
+      if (isEditConflict(error)) {
         markConflict();
       }
     }
