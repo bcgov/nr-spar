@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter } from 'react-router';
+import { BrowserRouter } from 'react-router-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 import FavouriteCard from '../../components/Card/FavouriteCard';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -29,9 +29,8 @@ describe('the favourite card component', () => {
       </BrowserRouter>
     );
 
-    const headers = await screen.findAllByText('TestHeader');
-    expect(headers[0]).toHaveClass('fav-card-title-small');
-    expect(headers[1]).toHaveClass('fav-card-title-large');
+    const header = await screen.findByText('TestHeader');
+    expect(header).toHaveClass('fav-card-title-large');
     const icon = container.getElementsByClassName('fav-card-icon');
     expect(icon[0]).toBeInTheDocument();
   });

@@ -11,7 +11,6 @@ import static ca.bc.gov.backendstartapi.report.ReportFormats.yesNo;
 
 import ca.bc.gov.backendstartapi.dto.SeedPlanZoneDto;
 import ca.bc.gov.backendstartapi.dto.SeedlotBclassFormDto;
-import ca.bc.gov.backendstartapi.dto.SeedlotCollectionGeometryDto;
 import ca.bc.gov.backendstartapi.dto.SeedlotFormCollectionDtoClassB;
 import ca.bc.gov.backendstartapi.dto.SeedlotFormExtractionDto;
 import ca.bc.gov.backendstartapi.dto.SeedlotFormInterimDto;
@@ -78,7 +77,7 @@ public class Sprr001ReportDataAssembler {
     putSeedlotSummary(row, seedlot, collection, codes);
     putApplicant(row, seedlot, clients);
     putCollection(row, seedlot.getId(), collection, clients, codes);
-    putCollectionSite(row, collection, form.collectionGeometry(), form.aouSpzList());
+    putCollectionSite(row, collection, form.aouSpzList(), codes);
     row.setOverrideCnt(
         BigDecimal.valueOf(form.overrides() == null ? 0 : form.overrides().size()));
     putAreaOfUse(row, seedlot, collection, form.aouSpzList());
@@ -182,8 +181,8 @@ public class Sprr001ReportDataAssembler {
   private static void putCollectionSite(
       Sprr001MainRow row,
       SeedlotFormCollectionDtoClassB collection,
-      SeedlotCollectionGeometryDto geometry,
-      List<SeedPlanZoneDto> aouSpzList) {
+      List<SeedPlanZoneDto> aouSpzList,
+      ReportOracleCodeResolver codes) {
     Integer latDeg = collection.collectionLatitudeDeg();
     Integer longDeg = collection.collectionLongitudeDeg();
 
@@ -204,7 +203,8 @@ public class Sprr001ReportDataAssembler {
     row.setCaptureMethod(collection.captureMethodCode());
     row.setSpzOfCollectionArea(collection.seedPlanZoneCode());
     row.setSpzOfCollectionAreaDesc(collectionSpzDesc(collection, aouSpzList));
-    row.setGeoArea(geoArea(geometry));
+    // "Geographic Area (if SPZ=M)" is the coast area's description, as legacy SPR001P printed it.
+    row.setGeoArea(codes.coastAreaDesc(collection.seedCoastAreaCode()));
     row.setBgcZoneCode(collection.bgcZoneCode());
     row.setBgcSubzoneCode(collection.bgcSubzoneCode());
     row.setVariant(text(collection.variant()));
@@ -356,13 +356,6 @@ public class Sprr001ReportDataAssembler {
         .filter(Objects::nonNull)
         .sorted()
         .collect(Collectors.joining(", "));
-  }
-
-  private static String geoArea(SeedlotCollectionGeometryDto geometry) {
-    if (geometry == null || geometry.featureArea() == null) {
-      return null;
-    }
-    return geometry.featureArea().toPlainString();
   }
 
   private static String submittedBy(Seedlot seedlot) {

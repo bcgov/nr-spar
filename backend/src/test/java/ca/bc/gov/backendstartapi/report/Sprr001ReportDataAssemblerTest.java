@@ -104,7 +104,8 @@ class Sprr001ReportDataAssemblerTest {
     assertEquals("West", master.getCollectionLongDesc());
     assertEquals("M", master.getSpz());
     assertEquals(BigDecimal.ZERO, master.getOverrideCnt());
-    assertEquals("100.50", master.getGeoArea());
+    // The coast area description, as legacy SPR001P printed it; never the polygon area (100.50).
+    assertEquals("South Coast", master.getGeoArea());
     assertEquals("Interior Douglas-fir", master.getSpeciesDesc());
     assertEquals("Cariboo-Chilcotin Natural Resource District", master.getCollectionOrgUnitDesc());
     assertNull(master.getCollectionProv());
@@ -221,7 +222,7 @@ class Sprr001ReportDataAssemblerTest {
     seedlot.setSourceInBc(null);
     seedlot.setApplicantClientNumber(null);
 
-    SeedlotFormCollectionDtoClassB collection = bclassCollection();
+    SeedlotFormCollectionDtoClassB collection = bclassCollection(null, null);
     SeedlotFormInterimDto interim =
         new SeedlotFormInterimDto(null, null, null, null, null, "OCV");
     SeedlotFormExtractionDto extraction =
@@ -243,6 +244,7 @@ class Sprr001ReportDataAssemblerTest {
     assertNull(data.mainRow().getBcSource());
     assertNull(data.mainRow().getConeCollectionMethodDesc());
     assertNull(data.mainRow().getGeoArea());
+    verify(oracleApiProvider, never()).getAllSeedCoastAreas();
     assertEquals(0, data.ownershipRows().size());
   }
 
@@ -274,6 +276,8 @@ class Sprr001ReportDataAssemblerTest {
             List.of(new OrgUnitDistrictDto(73, "Cariboo-Chilcotin Natural Resource District")));
     when(oracleApiProvider.getAllValidFundingSources())
         .thenReturn(List.of(new CodeDescriptionDto("ITC", "Incremental Tree Improvement")));
+    when(oracleApiProvider.getAllSeedCoastAreas())
+        .thenReturn(List.of(new CodeDescriptionDto("S", "South Coast")));
     stubForestClient();
 
     ConeCollectionMethodEntity method1 = new ConeCollectionMethodEntity();
@@ -367,6 +371,11 @@ class Sprr001ReportDataAssemblerTest {
   }
 
   private SeedlotFormCollectionDtoClassB bclassCollection(Integer provenanceId) {
+    return bclassCollection(provenanceId, "S");
+  }
+
+  private SeedlotFormCollectionDtoClassB bclassCollection(
+      Integer provenanceId, String seedCoastAreaCode) {
     return new SeedlotFormCollectionDtoClassB(
         "00012797",
         "00",
@@ -384,7 +393,7 @@ class Sprr001ReportDataAssemblerTest {
         "CLIMB",
         "M",
         true,
-        "001",
+        seedCoastAreaCode,
         true,
         "GT5",
         false,
