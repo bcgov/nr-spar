@@ -388,12 +388,6 @@ public class Seedlot implements Serializable {
   @Column(name = "collection_bgc_validated_ind")
   private Boolean collectionBgcValidatedInd;
 
-  @Column(name = "bec_override_ind")
-  private Boolean becOverrideInd;
-
-  @Column(name = "bec_override_comment", length = 2000)
-  private String becOverrideComment;
-
   @Column(name = "number_trees_from_code", length = 3)
   private String numberTreesFromCode;
 

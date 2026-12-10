@@ -118,6 +118,8 @@ class SeedlotFormPutTest {
 
   @Mock BclassAreaOfUseService bclassAreaOfUseService;
 
+  @Mock SeedlotOverrideService seedlotOverrideService;
+
   @BeforeEach
   void setup() {
     seedlotService =
@@ -148,7 +150,8 @@ class SeedlotFormPutTest {
             seedlotFormStepMapper,
             saveSeedlotFormService,
             new FeatureFlagConfig(true),
-            bclassAreaOfUseService);
+            bclassAreaOfUseService,
+            seedlotOverrideService);
   }
 
   private SeedlotService seedlotService;

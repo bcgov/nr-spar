@@ -172,8 +172,6 @@ export type SeedlotType = {
   seedPlanZoneCode: string | null,
   seedCoastAreaCode: string | null,
   numberTreesFromCode: string | null,
-  becOverrideInd: boolean | null,
-  becOverrideComment: string | null,
 }
 
 export type SeedlotCollectionGeometryType = {
@@ -260,8 +258,6 @@ export type BClassCollectionFormSubmitType = {
   collectionSeedPlanZoneInd: boolean,
   seedCoastAreaCode: string | null,
   collectionBgcValidatedInd: boolean,
-  becOverrideInd: boolean,
-  becOverrideComment: string | null,
   numberTreesFromCode: string,
   isLotSplitInd: boolean,
   // Read only: the backend keeps the stored value.
@@ -414,12 +410,24 @@ export type SeedlotAClassFullResponseType = {
   meanGeomSmpMix: MeanGeomDataType | null
 }
 
+/**
+ * An override accepted for a seedlot, at most one per type. The description is filled on read
+ * and ignored on submit.
+ */
+export type SeedlotOverrideType = {
+  overrideTypeCode: string,
+  overrideTypeDescription?: string | null,
+  overrideComment: string
+};
+
 export type SeedlotBClassSubmitType = {
   seedlotFormCollectionDto: BClassCollectionFormSubmitType,
   seedlotFormOwnershipDtoList: Array<SingleOwnerFormSubmitType>,
   seedlotFormInterimDto: InterimFormSubmitType,
   seedlotFormExtractionDto: ExtractionFormSubmitType,
-  aouSpzList?: SeedPlanZoneDto[]
+  aouSpzList?: SeedPlanZoneDto[],
+  // The overrides the seedlot should have; others are removed. Left out, they stay as they are.
+  overrides?: SeedlotOverrideType[] | null
 }
 
 export type SeedlotBClassProgressPayloadType = {
@@ -434,5 +442,6 @@ export type SeedlotBClassFullFormType = {
   interimStep: InterimFormSubmitType,
   extractionStep: ExtractionFormSubmitType,
   collectionGeometry?: unknown,
-  aouSpzList?: SeedPlanZoneDto[]
+  aouSpzList?: SeedPlanZoneDto[],
+  overrides?: SeedlotOverrideType[]
 };

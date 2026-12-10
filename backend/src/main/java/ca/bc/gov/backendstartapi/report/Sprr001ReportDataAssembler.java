@@ -79,6 +79,8 @@ public class Sprr001ReportDataAssembler {
     putApplicant(row, seedlot, clients);
     putCollection(row, seedlot.getId(), collection, clients, codes);
     putCollectionSite(row, collection, form.collectionGeometry(), form.aouSpzList());
+    row.setOverrideCnt(
+        BigDecimal.valueOf(form.overrides() == null ? 0 : form.overrides().size()));
     putAreaOfUse(row, seedlot, collection, form.aouSpzList());
     putInterimStorage(row, form.interimStep(), clients);
     putExtractionAndStorage(row, form.extractionStep(), clients);
@@ -202,7 +204,6 @@ public class Sprr001ReportDataAssembler {
     row.setCaptureMethod(collection.captureMethodCode());
     row.setSpzOfCollectionArea(collection.seedPlanZoneCode());
     row.setSpzOfCollectionAreaDesc(collectionSpzDesc(collection, aouSpzList));
-    row.setOverrideCnt(overrideCount(collection.becOverrideInd()));
     row.setGeoArea(geoArea(geometry));
     row.setBgcZoneCode(collection.bgcZoneCode());
     row.setBgcSubzoneCode(collection.bgcSubzoneCode());
@@ -355,10 +356,6 @@ public class Sprr001ReportDataAssembler {
         .filter(Objects::nonNull)
         .sorted()
         .collect(Collectors.joining(", "));
-  }
-
-  private static BigDecimal overrideCount(Boolean becOverrideInd) {
-    return Boolean.TRUE.equals(becOverrideInd) ? BigDecimal.ONE : BigDecimal.ZERO;
   }
 
   private static String geoArea(SeedlotCollectionGeometryDto geometry) {
