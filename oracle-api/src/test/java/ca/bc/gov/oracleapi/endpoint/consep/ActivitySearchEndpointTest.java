@@ -75,7 +75,7 @@ class ActivitySearchEndpointTest {
             post(SEARCH)
                 .with(csrf().asHeader())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"size\": 251}"))
+                .content("{\"size\": 101}"))
         .andExpect(status().isBadRequest());
   }
 

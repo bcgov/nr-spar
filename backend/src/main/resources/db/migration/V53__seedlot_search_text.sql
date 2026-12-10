@@ -3,15 +3,18 @@
 --
 -- Backs the single search box on My Seedlots / Review Seedlots. The search
 -- endpoint exposes it as the filter field "q" (operator CONTAINS), which runs
---     lower(search_text) LIKE '%<word>%'
--- once per typed word.
+--     search_text LIKE '%<word>%'
+-- once per typed word (the word is lowercased by the search engine).
 --
 --   1. Enable pg_trgm (trusted extension since PG13; same pattern as postgis in V31)
 --   2. Add search_text as a STORED generated column: Postgres fills it for
 --      existing rows during this migration and keeps it current on every
 --      insert/update. The application never writes it.
---   3. Trigram index on lower(search_text). The expression must match the
---      predicate the search engine generates, or the index is not used.
+--   3. Trigram index on the plain search_text column. The column is already
+--      lowercase, so the search field "q" is declared with lowercaseColumn in
+--      SeedlotSearchSchemaConfig and CONTAINS does not wrap it in lower().
+--      The index expression must match the generated predicate exactly, or the
+--      index is not used: keep the two in step.
 --
 -- What is in search_text (values from the seedlot row only, so no triggers):
 --   seedlot number, species code, status code, class label ("a-class"),
@@ -50,4 +53,4 @@ COMMENT ON COLUMN spar.seedlot.search_text IS
   'Generated free-text search value for the seedlot search box; see V53. Never written by the application.';
 
 CREATE INDEX idx_seedlot_search_text_trgm
-  ON spar.seedlot USING gin (lower(search_text) gin_trgm_ops);
+  ON spar.seedlot USING gin (search_text gin_trgm_ops);

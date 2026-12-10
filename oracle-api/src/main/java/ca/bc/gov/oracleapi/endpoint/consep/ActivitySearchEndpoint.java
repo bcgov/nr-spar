@@ -49,7 +49,7 @@ public class ActivitySearchEndpoint {
           seedlotDisplay, activityTypeCd, activityId, species, reqId, itemId, requestSkey,
           germTestInd, assignedTrayInd, testCompleteInd, acceptResultInd, geneticClassCode,
           seedWithdrawalDate, actualBeginDtTm, actualEndDtTm, revisedStartDt, revisedEndDt.
-          Page size defaults to 20 (max 250); default sort is seedlotSample, actualBeginDtTm.
+          Page size defaults to 20 (max 100); default sort is seedlotSample, actualBeginDtTm.
           """,
       responses = {
         @ApiResponse(responseCode = "200", description = "A page of matching testing activities"),

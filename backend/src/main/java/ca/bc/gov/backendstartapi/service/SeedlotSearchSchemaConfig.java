@@ -45,6 +45,9 @@ public class SeedlotSearchSchemaConfig {
         // Search box: generated column (V53) holding seedlot #, species/status codes, class
         // label, client #, location and declared user. Send one CONTAINS per typed word.
         .field("q", "searchText", String.class, CONTAINS)
+        // The column is generated lowercase and its trigram index (V53) is on the plain column,
+        // so CONTAINS must not wrap it in lower(), or the index is not used. Keep in step.
+        .lowercaseColumn("q")
         // Status description, joined at query time so renamed descriptions still match.
         .sortableField("statusDescription", "seedlotStatus.description", String.class, CONTAINS)
         .sortableField("locationCode", "applicantLocationCode", String.class, EQ)

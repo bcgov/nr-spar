@@ -20,7 +20,7 @@ public record SearchRequest(
         @Min(0)
         @Max(SearchLimits.MAX_PAGE_NUMBER)
         Integer page,
-    @Schema(description = "Page size", defaultValue = "20", maximum = "250")
+    @Schema(description = "Page size", defaultValue = "20", maximum = "100")
         @Min(1)
         @Max(SearchLimits.MAX_PAGE_SIZE)
         Integer size,
