@@ -12,6 +12,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Version;
 import java.io.Serializable;
 import java.util.UUID;
@@ -27,8 +28,8 @@ import org.hibernate.envers.RelationTargetAuditMode;
 /**
  * An override accepted for a seedlot, at most one per type. Written by {@link
  * ca.bc.gov.backendstartapi.service.SeedlotOverrideService}, which updates a changed override in
- * place rather than adding a second row of the same type. Overrides are never copied with a
- * seedlot.
+ * place rather than adding a second row of the same type; the database enforces the same rule
+ * with {@code seedlot_override_type_uk}. Overrides are never copied with a seedlot.
  *
  * <p>Every insert, update and delete is recorded by Envers in {@code spar.seedlot_override_audit},
  * in the same transaction, with the revision ({@code spar.audit_revision}) saying when and by whom.
@@ -36,7 +37,12 @@ import org.hibernate.envers.RelationTargetAuditMode;
  */
 @Entity
 @Audited
-@Table(name = "seedlot_override")
+@Table(
+    name = "seedlot_override",
+    uniqueConstraints =
+        @UniqueConstraint(
+            name = "seedlot_override_type_uk",
+            columnNames = {"seedlot_number", "override_type_code"}))
 @Getter
 @Setter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)

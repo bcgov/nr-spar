@@ -4,8 +4,6 @@ import ca.bc.gov.backendstartapi.security.UserAuthenticationHelper;
 import ca.bc.gov.backendstartapi.security.UserInfo;
 import java.time.Clock;
 import java.time.LocalDateTime;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 
 /**
  * Fills in each new {@link AuditRevision}: the logged-in user and a UTC timestamp.
@@ -26,10 +24,6 @@ public class AuditRevisionListener implements org.hibernate.envers.RevisionListe
   }
 
   private String currentUserId() {
-    Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-    if (authentication == null) {
-      return null;
-    }
     return userAuthenticationHelper.getUserInfo().map(UserInfo::id).orElse(null);
   }
 }
