@@ -56,10 +56,6 @@ public record SeedlotFormCollectionDtoClassB(
         String seedCoastAreaCode,
     @Schema(description = "Indicates BEC zone has been validated.", example = "true")
         Boolean collectionBgcValidatedInd,
-    @Schema(description = "BEC override flag.", example = "false")
-        Boolean becOverrideInd,
-    @Schema(description = "Comment explaining the BEC override.")
-        String becOverrideComment,
     @Schema(
             description = "Code representing the number of trees the seedlot was collected from.",
             example = "GT5")

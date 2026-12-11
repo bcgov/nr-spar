@@ -37,6 +37,7 @@ import ca.bc.gov.backendstartapi.dto.SeedlotFormParentTreeSmpDto;
 import ca.bc.gov.backendstartapi.dto.SeedlotFormSmpParentOutsideDto;
 import ca.bc.gov.backendstartapi.dto.SeedlotFormSubmissionDto;
 import ca.bc.gov.backendstartapi.dto.SeedlotFormSubmissionDtoClassB;
+import ca.bc.gov.backendstartapi.dto.SeedlotOverrideDto;
 import ca.bc.gov.backendstartapi.dto.SeedlotReviewElevationLatLongDto;
 import ca.bc.gov.backendstartapi.dto.SeedlotReviewGeoInformationDto;
 import ca.bc.gov.backendstartapi.dto.SeedlotReviewSeedPlanZoneDto;
@@ -146,6 +147,8 @@ class SeedlotServiceTest {
 
   @Mock SeedlotCollectionGeometryRepository seedlotCollectionGeometryRepository;
 
+  @Mock SeedlotOverrideService seedlotOverrideService;
+
   @Mock SeedlotCollectionGeometryService seedlotCollectionGeometryService;
 
   @Mock SeedlotFormCollectionBclassMapper seedlotFormCollectionBclassMapper;
@@ -216,7 +219,8 @@ class SeedlotServiceTest {
         seedlotFormStepMapper,
         saveSeedlotFormService,
         new FeatureFlagConfig(seedlotBclassEnabled),
-        bclassAreaOfUseService);
+        bclassAreaOfUseService,
+        seedlotOverrideService);
   }
 
   @BeforeEach
@@ -1273,6 +1277,9 @@ class SeedlotServiceTest {
     when(seedlotOwnerQuantityService.findAllBySeedlot(seedlotNumber)).thenReturn(List.of());
     when(seedlotSeedPlanZoneRepository.findAllBySeedlot_id(seedlotNumber)).thenReturn(List.of());
     when(seedlotGeneticWorthService.getAllBySeedlotNumber(seedlotNumber)).thenReturn(List.of());
+    List<SeedlotOverrideDto> overrides =
+        List.of(new SeedlotOverrideDto("BEC", "BEC Data Override", "Spans two zones"));
+    when(seedlotOverrideService.getOverrides(seedlotNumber)).thenReturn(overrides);
 
     SeedlotBclassFormDto result = seedlotService.getBclassSeedlotFormInfo(seedlotNumber);
 
@@ -1280,6 +1287,7 @@ class SeedlotServiceTest {
     Assertions.assertEquals(collectionDto, result.collectionStep());
     Assertions.assertTrue(result.ownershipStep().isEmpty());
     Assertions.assertNull(result.collectionGeometry());
+    Assertions.assertEquals(overrides, result.overrides());
   }
 
   @Test
@@ -1389,6 +1397,7 @@ class SeedlotServiceTest {
     verify(saveSeedlotFormService).deleteForm(seedlotNumber);
     verify(seedlotCollectionGeometryService)
         .saveOrUpdate(same(seedlot), eq(geoJson), eq("user@idir"));
+    verify(seedlotOverrideService).applyOverrides(same(seedlot), eq(null), eq("user@idir"));
     // Area of use is derived server-side from the previous status, never from the request.
     verify(bclassAreaOfUseService).deriveAreaOfUse(same(seedlot), eq("PND"));
     verify(seedlotSeedPlanZoneRepository, never()).deleteAll(any());
@@ -1461,8 +1470,6 @@ class SeedlotServiceTest {
             true,
             "001",
             true,
-            false,
-            null,
             "GT5",
             false,
             null,
@@ -1531,7 +1538,8 @@ class SeedlotServiceTest {
             List.of(ownership),
             interim,
             extraction,
-            List.of(new SeedPlanZoneDto("M", "Maritime", false)));
+            List.of(new SeedPlanZoneDto("M", "Maritime", false)),
+            null);
     return form;
   }
 

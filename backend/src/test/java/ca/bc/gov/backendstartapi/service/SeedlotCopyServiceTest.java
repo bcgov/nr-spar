@@ -802,8 +802,6 @@ class SeedlotCopyServiceTest {
   void copyB_resetsCollectionAreaFlags() {
     Seedlot source = buildSourceSeedlot(SOURCE_B_NUM, "B");
     source.setCollectionBgcValidatedInd(true);
-    source.setBecOverrideInd(true);
-    source.setBecOverrideComment("Spans two zones");
 
     Seedlot[] captured = new Seedlot[1];
     when(seedlotRepository.findById(SOURCE_B_NUM)).thenReturn(Optional.of(source));
@@ -823,8 +821,6 @@ class SeedlotCopyServiceTest {
     service.copySeedlot(SOURCE_B_NUM, USER_ID);
 
     assertEquals(Boolean.FALSE, captured[0].getCollectionBgcValidatedInd());
-    assertEquals(Boolean.FALSE, captured[0].getBecOverrideInd());
-    assertNull(captured[0].getBecOverrideComment());
   }
 
   @Test

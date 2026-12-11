@@ -96,10 +96,7 @@ export const buildBClassReviewPayload = (
       provenanceId: seedlot.provenanceId
         ?? richSeedlotData?.bClassDetail?.provenanceId
         ?? null,
-      becVersionId: seedlot.becVersionId,
-      // Owned by the collection area map; round-tripped here so a resave preserves it.
-      becOverrideInd: seedlot.becOverrideInd ?? false,
-      becOverrideComment: seedlot.becOverrideComment ?? null
+      becVersionId: seedlot.becVersionId
     }
     : {};
 

@@ -3,6 +3,7 @@ package ca.bc.gov.backendstartapi.service;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.when;
 
 import ca.bc.gov.backendstartapi.dto.ForestClientLocationDto;
 import ca.bc.gov.backendstartapi.dto.OrchardDto;
@@ -12,6 +13,8 @@ import ca.bc.gov.backendstartapi.dto.SeedlotFormExtractionDto;
 import ca.bc.gov.backendstartapi.dto.SeedlotFormInterimDto;
 import ca.bc.gov.backendstartapi.dto.SeedlotFormOwnershipDto;
 import ca.bc.gov.backendstartapi.dto.SeedlotFormSubmissionDtoClassB;
+import ca.bc.gov.backendstartapi.dto.SeedlotOverrideDto;
+import ca.bc.gov.backendstartapi.dto.SeedlotValidationError;
 import ca.bc.gov.backendstartapi.dto.oracle.SpzDto;
 import ca.bc.gov.backendstartapi.entity.ActiveOrchardSpuEntity;
 import ca.bc.gov.backendstartapi.entity.GeneticClassEntity;
@@ -22,9 +25,11 @@ import ca.bc.gov.backendstartapi.provider.Provider;
 import ca.bc.gov.backendstartapi.repository.ConeCollectionMethodRepository;
 import ca.bc.gov.backendstartapi.repository.GameticMethodologyRepository;
 import ca.bc.gov.backendstartapi.repository.MethodOfPaymentRepository;
+import ca.bc.gov.backendstartapi.repository.SeedlotOverrideTypeRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.Month;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Assertions;
@@ -54,6 +59,8 @@ class SeedlotFormValidationServiceTest {
 
   @Mock MethodOfPaymentRepository methodOfPaymentRepository;
 
+  @Mock SeedlotOverrideTypeRepository seedlotOverrideTypeRepository;
+
   private SeedlotFormValidationService service;
 
   @BeforeEach
@@ -65,7 +72,8 @@ class SeedlotFormValidationServiceTest {
             forestClientService,
             gameticMethodologyRepository,
             coneCollectionMethodRepository,
-            methodOfPaymentRepository);
+            methodOfPaymentRepository,
+            seedlotOverrideTypeRepository);
     lenient()
         .when(oracleApiProvider.getSpzListByVegCode("FDC", "B"))
         .thenReturn(
@@ -1135,8 +1143,6 @@ class SeedlotFormValidationServiceTest {
         true,
         seedCoastAreaCode,
         true,
-        false,
-        null,
         "GT5",
         false,
         null,
@@ -1182,7 +1188,8 @@ class SeedlotFormValidationServiceTest {
         base.seedlotFormOwnershipDtoList(),
         base.seedlotFormInterimDto(),
         base.seedlotFormExtractionDto(),
-        base.aouSpzList());
+        base.aouSpzList(),
+        null);
   }
 
   private SeedlotFormSubmissionDtoClassB bclassFormWithGeometry(String geoJson) {
@@ -1192,7 +1199,8 @@ class SeedlotFormValidationServiceTest {
         base.seedlotFormOwnershipDtoList(),
         base.seedlotFormInterimDto(),
         base.seedlotFormExtractionDto(),
-        base.aouSpzList());
+        base.aouSpzList(),
+        null);
   }
 
   private SeedlotFormSubmissionDtoClassB validBclassForm() {
@@ -1228,7 +1236,8 @@ class SeedlotFormValidationServiceTest {
         List.of(ownership),
         interim,
         extraction,
-        List.of(new SeedPlanZoneDto("M", "Maritime", false)));
+        List.of(new SeedPlanZoneDto("M", "Maritime", false)),
+        null);
   }
 
   @Test
@@ -1306,6 +1315,110 @@ class SeedlotFormValidationServiceTest {
                         && e.message().contains("could not be read")));
   }
 
+  private SeedlotFormSubmissionDtoClassB bclassFormWithOverrides(
+      List<SeedlotOverrideDto> overrides) {
+    SeedlotFormSubmissionDtoClassB base = validBclassForm();
+    return new SeedlotFormSubmissionDtoClassB(
+        base.seedlotFormCollectionDto(),
+        base.seedlotFormOwnershipDtoList(),
+        base.seedlotFormInterimDto(),
+        base.seedlotFormExtractionDto(),
+        base.aouSpzList(),
+        overrides);
+  }
+
+  @Test
+  @DisplayName("B-class: overrides with known types and comments pass")
+  void validateBclassSeedlotForm_validOverrides_shouldPass() {
+    stubValidForestClient();
+    stubValidConeMethods();
+    stubValidMethodOfPayment();
+    when(seedlotOverrideTypeRepository.existsById("BEC")).thenReturn(true);
+    when(seedlotOverrideTypeRepository.existsById("RSC")).thenReturn(true);
+
+    SeedlotFormSubmissionDtoClassB form =
+        bclassFormWithOverrides(
+            List.of(
+                new SeedlotOverrideDto("BEC", null, "Spans two zones"),
+                new SeedlotOverrideDto("RSC", null, "Accepted by TSC")));
+
+    Assertions.assertDoesNotThrow(
+        () -> service.validateBclassSeedlotForm(validBclassSeedlot(), form));
+  }
+
+  @Test
+  @DisplayName("B-class: an override type given twice, unknown or without a comment is rejected")
+  void validateBclassSeedlotForm_badOverrides_areFieldErrors() {
+    stubValidForestClient();
+    stubValidConeMethods();
+    stubValidMethodOfPayment();
+    when(seedlotOverrideTypeRepository.existsById("BEC")).thenReturn(true);
+    when(seedlotOverrideTypeRepository.existsById("XYZ")).thenReturn(false);
+
+    Seedlot seedlot = validBclassSeedlot();
+    SeedlotFormSubmissionDtoClassB form =
+        bclassFormWithOverrides(
+            List.of(
+                new SeedlotOverrideDto("BEC", null, "First"),
+                new SeedlotOverrideDto("BEC", null, "Second"),
+                new SeedlotOverrideDto("XYZ", null, "Unknown type"),
+                new SeedlotOverrideDto("BEC", null, " ")));
+    SeedlotSubmissionValidationException ex =
+        Assertions.assertThrows(
+            SeedlotSubmissionValidationException.class,
+            () -> service.validateBclassSeedlotForm(seedlot, form));
+
+    List<String> fields = ex.getErrors().stream().map(SeedlotValidationError::fieldId).toList();
+    Assertions.assertEquals(
+        List.of(
+            "overrides[1].overrideTypeCode",
+            "overrides[2].overrideTypeCode",
+            "overrides[3].overrideTypeCode",
+            "overrides[3].overrideComment"),
+        fields);
+  }
+
+  @Test
+  @DisplayName("B-class: override values are checked after trimming")
+  void validateBclassSeedlotForm_paddedOverrides_shouldPass() {
+    stubValidForestClient();
+    stubValidConeMethods();
+    stubValidMethodOfPayment();
+    when(seedlotOverrideTypeRepository.existsById("BEC")).thenReturn(true);
+
+    SeedlotFormSubmissionDtoClassB form =
+        bclassFormWithOverrides(
+            List.of(new SeedlotOverrideDto(" BEC ", null, "a".repeat(2000) + "\n")));
+
+    Assertions.assertDoesNotThrow(
+        () -> service.validateBclassSeedlotForm(validBclassSeedlot(), form));
+  }
+
+  @Test
+  @DisplayName("B-class: an empty override, a blank type or a long comment are field errors")
+  void validateBclassSeedlotForm_emptyBlankOrLongOverrides_areFieldErrors() {
+    stubValidForestClient();
+    stubValidConeMethods();
+    stubValidMethodOfPayment();
+    when(seedlotOverrideTypeRepository.existsById("BEC")).thenReturn(true);
+
+    List<SeedlotOverrideDto> overrides = new ArrayList<>();
+    overrides.add(null);
+    overrides.add(new SeedlotOverrideDto(" ", null, "No type"));
+    overrides.add(new SeedlotOverrideDto("BEC", null, "a".repeat(2001)));
+    Seedlot seedlot = validBclassSeedlot();
+    SeedlotFormSubmissionDtoClassB form = bclassFormWithOverrides(overrides);
+    SeedlotSubmissionValidationException ex =
+        Assertions.assertThrows(
+            SeedlotSubmissionValidationException.class,
+            () -> service.validateBclassSeedlotForm(seedlot, form));
+
+    List<String> fields = ex.getErrors().stream().map(SeedlotValidationError::fieldId).toList();
+    Assertions.assertEquals(
+        List.of("overrides[0]", "overrides[1].overrideTypeCode", "overrides[2].overrideComment"),
+        fields);
+  }
+
   @Test
   @DisplayName("B-class: non-B genetic class is rejected")
   void validateBclassSeedlotForm_notBclass_isRejected() {
@@ -1349,8 +1462,6 @@ class SeedlotFormValidationServiceTest {
             true,
             "001",
             true,
-            false,
-            null,
             "GT5",
             false,
             null,
@@ -1392,7 +1503,8 @@ class SeedlotFormValidationServiceTest {
             validBclassForm().seedlotFormOwnershipDtoList(),
             validBclassForm().seedlotFormInterimDto(),
             validBclassForm().seedlotFormExtractionDto(),
-            List.of());
+            List.of(),
+            null);
 
     Seedlot seedlot = validBclassSeedlot();
     SeedlotSubmissionValidationException ex =
@@ -1454,8 +1566,6 @@ class SeedlotFormValidationServiceTest {
             true,
             "001",
             true,
-            false,
-            null,
             "GT5",
             false,
             null,
@@ -1497,7 +1607,8 @@ class SeedlotFormValidationServiceTest {
             validBclassForm().seedlotFormOwnershipDtoList(),
             validBclassForm().seedlotFormInterimDto(),
             validBclassForm().seedlotFormExtractionDto(),
-            List.of());
+            List.of(),
+            null);
 
     Seedlot seedlot = validBclassSeedlot();
     SeedlotSubmissionValidationException ex =
@@ -1507,88 +1618,6 @@ class SeedlotFormValidationServiceTest {
     Assertions.assertTrue(
         ex.getErrors().stream()
             .anyMatch(e -> e.fieldId().equals("seedlotFormCollectionDto.orgUnitNo")));
-  }
-
-  @Test
-  @DisplayName("B-class: BEC override without comment is rejected")
-  void validateBclassSeedlotForm_becOverrideWithoutComment_isRejected() {
-    stubValidForestClient();
-    stubValidConeMethods();
-    stubValidMethodOfPayment();
-
-    SeedlotFormCollectionDtoClassB collection =
-        new SeedlotFormCollectionDtoClassB(
-            "00012797",
-            "00",
-            LocalDate.of(2024, Month.SEPTEMBER, 1),
-            LocalDate.of(2024, Month.SEPTEMBER, 30),
-            new BigDecimal("2"),
-            new BigDecimal("4"),
-            new BigDecimal("8"),
-            "comment",
-            List.of(1),
-            "South ridge",
-            73,
-            true,
-            new BigDecimal("2.5"),
-            "CLIMB",
-            "M",
-            true,
-            "001",
-            true,
-            true,
-            "  ",
-            "GT5",
-            false,
-            null,
-            49,
-            30,
-            0,
-            123,
-            0,
-            0,
-            800,
-            600,
-            1000,
-            600,
-            1000,
-            49,
-            0,
-            50,
-            0,
-            122,
-            0,
-            124,
-            0,
-            0,
-            0,
-            0,
-            0,
-            null,
-            'N',
-            'W',
-            "CDF",
-            "Coastal Douglas-fir",
-            "mm",
-            '1',
-            12,
-            null);
-    SeedlotFormSubmissionDtoClassB form =
-        new SeedlotFormSubmissionDtoClassB(
-            collection,
-            validBclassForm().seedlotFormOwnershipDtoList(),
-            validBclassForm().seedlotFormInterimDto(),
-            validBclassForm().seedlotFormExtractionDto(),
-            List.of());
-
-    Seedlot seedlot = validBclassSeedlot();
-    SeedlotSubmissionValidationException ex =
-        Assertions.assertThrows(
-            SeedlotSubmissionValidationException.class,
-            () -> service.validateBclassSeedlotForm(seedlot, form));
-    Assertions.assertTrue(
-        ex.getErrors().stream()
-            .anyMatch(e -> e.fieldId().equals("seedlotFormCollectionDto.becOverrideComment")));
   }
 
   @Test
@@ -1618,8 +1647,6 @@ class SeedlotFormValidationServiceTest {
             true,
             "001",
             false,
-            false,
-            null,
             "GT5",
             false,
             null,
@@ -1661,7 +1688,8 @@ class SeedlotFormValidationServiceTest {
             validBclassForm().seedlotFormOwnershipDtoList(),
             validBclassForm().seedlotFormInterimDto(),
             validBclassForm().seedlotFormExtractionDto(),
-            List.of());
+            List.of(),
+            null);
 
     Seedlot seedlot = validBclassSeedlot();
     SeedlotSubmissionValidationException ex =
@@ -1687,7 +1715,8 @@ class SeedlotFormValidationServiceTest {
             validBclassForm().seedlotFormOwnershipDtoList(),
             validBclassForm().seedlotFormInterimDto(),
             validBclassForm().seedlotFormExtractionDto(),
-            List.of(new SeedPlanZoneDto("M", "Maritime", true)));
+            List.of(new SeedPlanZoneDto("M", "Maritime", true)),
+            null);
 
     Seedlot seedlot = validBclassSeedlot();
     SeedlotSubmissionValidationException ex =
@@ -1715,7 +1744,8 @@ class SeedlotFormValidationServiceTest {
             validBclassForm().seedlotFormOwnershipDtoList(),
             validBclassForm().seedlotFormInterimDto(),
             validBclassForm().seedlotFormExtractionDto(),
-            spzList);
+            spzList,
+            null);
 
     Seedlot seedlot = validBclassSeedlot();
     SeedlotSubmissionValidationException ex =
@@ -1741,7 +1771,8 @@ class SeedlotFormValidationServiceTest {
             validBclassForm().seedlotFormExtractionDto(),
             List.of(
                 new SeedPlanZoneDto("M", "Maritime", false),
-                new SeedPlanZoneDto("M", "Maritime again", false)));
+                new SeedPlanZoneDto("M", "Maritime again", false)),
+            null);
 
     Seedlot seedlot = validBclassSeedlot();
     SeedlotSubmissionValidationException ex =
@@ -1779,8 +1810,6 @@ class SeedlotFormValidationServiceTest {
             true,
             "001",
             true,
-            false,
-            null,
             "GT5",
             false,
             null,
@@ -1822,7 +1851,8 @@ class SeedlotFormValidationServiceTest {
             validBclassForm().seedlotFormOwnershipDtoList(),
             validBclassForm().seedlotFormInterimDto(),
             validBclassForm().seedlotFormExtractionDto(),
-            List.of());
+            List.of(),
+            null);
 
     Seedlot seedlot = validBclassSeedlot();
     SeedlotSubmissionValidationException ex =

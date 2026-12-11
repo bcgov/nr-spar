@@ -195,14 +195,13 @@ public class SeedlotCopyService {
   }
 
   /**
-   * The collection polygon is not copied (matching legacy), so flags that describe it must not be
-   * either: otherwise the copy claims a validated BEC zone, or a BEC override, with no area behind
-   * it. The applicant draws a new area on the copy.
+   * The collection polygon is not copied (matching legacy), so the flag that describes it must not
+   * be either: otherwise the copy claims a validated BEC zone with no area behind it. The applicant
+   * draws a new area on the copy. Override rows ({@code spar.seedlot_override}) are never copied,
+   * also matching legacy.
    */
   private void resetCollectionAreaFields(Seedlot target) {
     target.setCollectionBgcValidatedInd(false);
-    target.setBecOverrideInd(false);
-    target.setBecOverrideComment(null);
   }
 
   private void copyChildEntities(

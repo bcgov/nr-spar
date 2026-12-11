@@ -11,6 +11,7 @@ import ca.bc.gov.backendstartapi.dto.SeedlotFormOrchardDto;
 import ca.bc.gov.backendstartapi.dto.SeedlotFormOwnershipDto;
 import ca.bc.gov.backendstartapi.dto.SeedlotFormSubmissionDto;
 import ca.bc.gov.backendstartapi.dto.SeedlotFormSubmissionDtoClassB;
+import ca.bc.gov.backendstartapi.dto.SeedlotOverrideDto;
 import ca.bc.gov.backendstartapi.dto.SeedlotValidationError;
 import ca.bc.gov.backendstartapi.entity.seedlot.Seedlot;
 import ca.bc.gov.backendstartapi.exception.SeedlotSubmissionValidationException;
@@ -18,6 +19,7 @@ import ca.bc.gov.backendstartapi.provider.Provider;
 import ca.bc.gov.backendstartapi.repository.ConeCollectionMethodRepository;
 import ca.bc.gov.backendstartapi.repository.GameticMethodologyRepository;
 import ca.bc.gov.backendstartapi.repository.MethodOfPaymentRepository;
+import ca.bc.gov.backendstartapi.repository.SeedlotOverrideTypeRepository;
 import ca.bc.gov.backendstartapi.util.CollectionAreaLimits;
 import ca.bc.gov.backendstartapi.util.GeometryUtil;
 import java.math.BigDecimal;
@@ -54,6 +56,7 @@ public class SeedlotFormValidationService {
   private final GameticMethodologyRepository gameticMethodologyRepository;
   private final ConeCollectionMethodRepository coneCollectionMethodRepository;
   private final MethodOfPaymentRepository methodOfPaymentRepository;
+  private final SeedlotOverrideTypeRepository seedlotOverrideTypeRepository;
 
   /**
    * Validate the whole submission form. Collects ALL errors, then throws once if any exist. Must
@@ -95,11 +98,58 @@ public class SeedlotFormValidationService {
     validateOwnershipStep(form.seedlotFormOwnershipDtoList(), errors);
     validateInterimStep(form.seedlotFormInterimDto(), errors);
     validateExtractionStep(form.seedlotFormExtractionDto(), errors);
+    validateOverrides(form.overrides(), errors);
 
     if (!errors.isEmpty()) {
       SparLog.info(
           "B-class seedlot {} failed validation with {} error(s)", seedlot.getId(), errors.size());
       throw new SeedlotSubmissionValidationException(errors);
+    }
+  }
+
+  /**
+   * Each override needs a known type and a comment, and a type may appear only once: a seedlot has
+   * at most one override per type. Null means the overrides are left as they are.
+   */
+  private void validateOverrides(
+      List<SeedlotOverrideDto> overrides, List<SeedlotValidationError> errors) {
+    if (overrides == null) {
+      return;
+    }
+    Set<String> seen = new HashSet<>();
+    for (int i = 0; i < overrides.size(); i++) {
+      SeedlotOverrideDto dto = overrides.get(i);
+      String field = "overrides[" + i + "]";
+      if (dto == null) {
+        errors.add(new SeedlotValidationError(field, "Override must not be empty."));
+        continue;
+      }
+      String code = dto.overrideTypeCode() == null ? "" : dto.overrideTypeCode().strip();
+      if (code.isEmpty()) {
+        errors.add(
+            new SeedlotValidationError(
+                field + ".overrideTypeCode", "Override type is required."));
+      } else if (!seedlotOverrideTypeRepository.existsById(code)) {
+        errors.add(
+            new SeedlotValidationError(
+                field + ".overrideTypeCode", "Invalid override type: " + code));
+      } else if (!seen.add(code)) {
+        errors.add(
+            new SeedlotValidationError(
+                field + ".overrideTypeCode",
+                "Override type " + code + " can only be given once."));
+      }
+      String comment = dto.overrideComment();
+      if (comment == null || comment.isBlank()) {
+        errors.add(
+            new SeedlotValidationError(
+                field + ".overrideComment", "A comment is required for an override."));
+      } else if (comment.strip().length() > 2000) {
+        errors.add(
+            new SeedlotValidationError(
+                field + ".overrideComment",
+                "Override comment must be 2000 characters or fewer."));
+      }
     }
   }
 
@@ -217,13 +267,6 @@ public class SeedlotFormValidationService {
           new SeedlotValidationError(
               "seedlotFormCollectionDto.orgUnitNo",
               "Collection district org unit is required when BC Source is selected."));
-    }
-    if (Boolean.TRUE.equals(dto.becOverrideInd())
-        && (dto.becOverrideComment() == null || dto.becOverrideComment().isBlank())) {
-      errors.add(
-          new SeedlotValidationError(
-              "seedlotFormCollectionDto.becOverrideComment",
-              "A BEC override comment is required when the BEC override is selected."));
     }
     if (!Boolean.TRUE.equals(dto.collectionBgcValidatedInd())) {
       errors.add(
