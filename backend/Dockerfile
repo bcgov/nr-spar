@@ -29,7 +29,9 @@ EXPOSE ${PORT}
 # No HEALTHCHECK: distroless has no shell, curl or wget to run one. OpenShift
 # ignores HEALTHCHECK and uses the Deployment's readiness/liveness probes
 # (actuator /health on the management port, 8091). Same approach as
-# nr-forest-client's native backend.
+# nr-forest-client's native backend. HEALTHCHECK NONE makes that explicit
+# (and satisfies Trivy DS-0026).
+HEALTHCHECK NONE
 
 # Startup
 ENTRYPOINT ["/app/nr-spar-backend", "-Dspring.profiles.active=prod"]

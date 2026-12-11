@@ -335,6 +335,51 @@ class OracleApiProviderTest {
   }
 
   @Test
+  @DisplayName("getAllSeedCoastAreas - success should return list")
+  void getAllSeedCoastAreas_success_shouldReturnList() {
+    when(loggedUserService.getLoggedUserToken()).thenReturn("sample-token");
+    String url = "/null/api/seed-coast-areas?includeExpired=true";
+    String json = """
+        [{ "code": "S", "description": "South Coast" }]
+        """;
+
+    mockRestServiceServer
+        .expect(requestTo(url))
+        .andRespond(withSuccess(json, MediaType.APPLICATION_JSON));
+
+    var result = oracleApiProvider.getAllSeedCoastAreas();
+
+    Assertions.assertEquals(1, result.size());
+    Assertions.assertEquals("S", result.get(0).getCode());
+    Assertions.assertEquals("South Coast", result.get(0).getDescription());
+  }
+
+  @Test
+  @DisplayName("getAllSeedCoastAreas treats a null body as an empty list")
+  void getAllSeedCoastAreas_nullBody_shouldReturnEmpty() {
+    when(loggedUserService.getLoggedUserToken()).thenReturn("sample-token");
+    String url = "/null/api/seed-coast-areas?includeExpired=true";
+
+    mockRestServiceServer
+        .expect(requestTo(url))
+        .andRespond(withSuccess("null", MediaType.APPLICATION_JSON));
+
+    Assertions.assertTrue(oracleApiProvider.getAllSeedCoastAreas().isEmpty());
+  }
+
+  @Test
+  @DisplayName("getAllSeedCoastAreas - error should throw")
+  void getAllSeedCoastAreas_error_shouldThrow() {
+    when(loggedUserService.getLoggedUserToken()).thenReturn("sample-token");
+    String url = "/null/api/seed-coast-areas?includeExpired=true";
+
+    mockRestServiceServer.expect(requestTo(url)).andRespond(withStatus(HttpStatus.NOT_FOUND));
+
+    assertThrows(
+        ResponseStatusException.class, () -> oracleApiProvider.getAllSeedCoastAreas());
+  }
+
+  @Test
   @DisplayName("getSpzListByVegCode returns the class list for the species")
   void getSpzListByVegCode_shouldReturnZones() {
     when(loggedUserService.getLoggedUserToken()).thenReturn("sample-token");

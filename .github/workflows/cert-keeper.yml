@@ -33,7 +33,7 @@ jobs:
       issues: write
     steps:
       - name: Keep the certificate valid
-        uses: bcgov/actions-openshift/cert-keeper@47805d2fc4e919382757c1fbeb68d39313abe64f # v0.11.0
+        uses: bcgov/actions-openshift/cert-keeper@28318bca9a41c2b87533eeac7079b9ed1d7e8e73 # v0.12.0
         with:
           hostname: ${{ vars.ROUTE_HOST }}
           route_name: nr-spar-prod-frontend-vanity
@@ -45,7 +45,7 @@ jobs:
 
       - name: Notify CODEOWNERS
         if: failure()
-        uses: bcgov/actions/workflow-notifier@acc058abf85bb183dad21b839a92a40a4ff47af3 # v0.14.0
+        uses: bcgov/actions/workflow-notifier@92b2d30258fc67af14cdaa1b6ffddbf6dce86118 # v0.17.0
         with:
           title: "Cert Keeper failed"
           notify_author: "false"

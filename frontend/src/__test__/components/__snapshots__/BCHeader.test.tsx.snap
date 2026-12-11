@@ -1,0 +1,841 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the Header component > should match the snapshot 1`] = `
+<DocumentFragment>
+  <header
+    aria-label=" Seed Planning and Registry System"
+    class="cds--header spar-header false"
+    data-testid="header"
+  >
+    <a
+      class="cds--skip-to-content"
+      href="#main-content"
+      tabindex="0"
+    >
+      Skip to main content
+    </a>
+    <button
+      aria-label="Close menu"
+      class="cds--header__action cds--header__menu-trigger cds--header__action--active cds--header__menu-toggle"
+      title="Close menu"
+      type="button"
+    >
+      <svg
+        aria-hidden="true"
+        fill="currentColor"
+        focusable="false"
+        height="20"
+        preserveAspectRatio="xMidYMid meet"
+        viewBox="0 0 32 32"
+        width="20"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <path
+          d="M17.4141 16 24 9.4141 22.5859 8 16 14.5859 9.4143 8 8 9.4141 14.5859 16 8 22.5859 9.4143 24 16 17.4141 22.5859 24 24 22.5859 17.4141 16z"
+        />
+      </svg>
+    </button>
+    <a
+      class="header-link"
+      data-discover="true"
+      data-testid="header-name"
+      href="/dashboard"
+    >
+      SPAR
+      <span
+        class="header-full-name"
+      >
+         Seed Planning and Registry System
+      </span>
+    </a>
+    <div
+      class="cds--header__global"
+    >
+      <span
+        class="cds--popover-container cds--popover--caret cds--popover--high-contrast cds--popover--bottom cds--tooltip cds--icon-tooltip"
+      >
+        <div
+          class="cds--tooltip-trigger__wrapper"
+        >
+          <button
+            aria-label="Search"
+            aria-labelledby="tooltip-_r_o_"
+            class="header-action-btn btn-disabled cds--header__action cds--btn cds--btn--lg cds--layout--size-lg cds--btn--ghost cds--btn--icon-only"
+            data-testid="header-button__search"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              fill="currentColor"
+              focusable="false"
+              height="20"
+              preserveAspectRatio="xMidYMid meet"
+              viewBox="0 0 32 32"
+              width="20"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M29,27.5859l-7.5521-7.5521a11.0177,11.0177,0,1,0-1.4141,1.4141L27.5859,29ZM4,13a9,9,0,1,1,9,9A9.01,9.01,0,0,1,4,13Z"
+              />
+            </svg>
+          </button>
+        </div>
+        <span
+          aria-hidden="true"
+          class="cds--popover"
+          id="tooltip-_r_o_"
+          role="tooltip"
+        >
+          <span
+            class="cds--popover-content cds--tooltip-content"
+          >
+            Search
+          </span>
+          <span
+            class="cds--popover-caret"
+          />
+        </span>
+      </span>
+      <span
+        class="cds--popover-container cds--popover--caret cds--popover--high-contrast cds--popover--bottom cds--tooltip cds--icon-tooltip"
+      >
+        <div
+          class="cds--tooltip-trigger__wrapper"
+        >
+          <button
+            aria-label="Notifications"
+            aria-labelledby="tooltip-_r_s_"
+            class="header-action-btn btn-disabled cds--header__action cds--btn cds--btn--lg cds--layout--size-lg cds--btn--ghost cds--btn--icon-only"
+            data-testid="header-button__notifications"
+            type="button"
+          >
+            <svg
+              aria-hidden="true"
+              fill="currentColor"
+              focusable="false"
+              height="20"
+              preserveAspectRatio="xMidYMid meet"
+              viewBox="0 0 32 32"
+              width="20"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M28.7071,19.293,26,16.5859V13a10.0136,10.0136,0,0,0-9-9.9492V1H15V3.0508A10.0136,10.0136,0,0,0,6,13v3.5859L3.2929,19.293A1,1,0,0,0,3,20v3a1,1,0,0,0,1,1h7v.7768a5.152,5.152,0,0,0,4.5,5.1987A5.0057,5.0057,0,0,0,21,25V24h7a1,1,0,0,0,1-1V20A1,1,0,0,0,28.7071,19.293ZM19,25a3,3,0,0,1-6,0V24h6Zm8-3H5V20.4141L7.707,17.707A1,1,0,0,0,8,17V13a8,8,0,0,1,16,0v4a1,1,0,0,0,.293.707L27,20.4141Z"
+              />
+            </svg>
+          </button>
+        </div>
+        <span
+          aria-hidden="true"
+          class="cds--popover"
+          id="tooltip-_r_s_"
+          role="tooltip"
+        >
+          <span
+            class="cds--popover-content cds--tooltip-content"
+          >
+            Notifications
+          </span>
+          <span
+            class="cds--popover-caret"
+          />
+        </span>
+      </span>
+      <span
+        class="cds--popover-container cds--popover--caret cds--popover--high-contrast cds--popover--bottom cds--tooltip cds--icon-tooltip"
+      >
+        <div
+          class="cds--tooltip-trigger__wrapper"
+        >
+          <button
+            aria-label="My Profile"
+            aria-labelledby="tooltip-_r_10_"
+            class="user-header-global-action cds--header__action cds--btn cds--btn--lg cds--layout--size-lg cds--btn--ghost cds--btn--icon-only"
+            data-testid="header-button__user"
+            type="button"
+          >
+            <div
+              class="user-header-btn"
+            >
+              <div
+                class="avatar-and-org-name"
+              >
+                <div
+                  class="initial-avatar-sm initial-bg-t"
+                >
+                  TU
+                </div>
+                <p
+                  class="client-name"
+                >
+                  Test Client
+                </p>
+              </div>
+              <svg
+                aria-hidden="true"
+                fill="currentColor"
+                focusable="false"
+                height="16"
+                preserveAspectRatio="xMidYMid meet"
+                viewBox="0 0 16 16"
+                width="16"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M8 11 3 6 3.7 5.3 8 9.6 12.3 5.3 13 6z"
+                />
+              </svg>
+            </div>
+          </button>
+        </div>
+        <span
+          aria-hidden="true"
+          class="cds--popover"
+          id="tooltip-_r_10_"
+          role="tooltip"
+        >
+          <span
+            class="cds--popover-content cds--tooltip-content"
+          >
+            My Profile
+          </span>
+          <span
+            class="cds--popover-caret"
+          />
+        </span>
+      </span>
+    </div>
+    <div
+      aria-label="Notifications Tab"
+      class="cds--header-panel notifications-panel"
+    >
+      <div
+        class="right-title-section"
+      >
+        <h4>
+          Notifications
+        </h4>
+        <div
+          class="right-title-buttons"
+        >
+          <span
+            class="cds--popover-container cds--popover--caret cds--popover--high-contrast cds--popover--bottom cds--tooltip cds--icon-tooltip"
+          >
+            <div
+              class="cds--tooltip-trigger__wrapper"
+            >
+              <button
+                aria-labelledby="tooltip-_r_14_"
+                class="close-btn cds--btn cds--btn--ghost cds--btn--icon-only"
+                type="button"
+              >
+                <svg
+                  aria-hidden="true"
+                  fill="currentColor"
+                  focusable="false"
+                  height="16"
+                  preserveAspectRatio="xMidYMid meet"
+                  viewBox="0 0 32 32"
+                  width="16"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <path
+                    d="M17.4141 16 24 9.4141 22.5859 8 16 14.5859 9.4143 8 8 9.4141 14.5859 16 8 22.5859 9.4143 24 16 17.4141 22.5859 24 24 22.5859 17.4141 16z"
+                  />
+                </svg>
+              </button>
+            </div>
+            <span
+              aria-hidden="true"
+              class="cds--popover"
+              id="tooltip-_r_14_"
+              role="tooltip"
+            >
+              <span
+                class="cds--popover-content cds--tooltip-content"
+              >
+                Close
+              </span>
+              <span
+                class="cds--popover-caret"
+              />
+            </span>
+          </span>
+        </div>
+      </div>
+      <div
+        class="notifications-space"
+      >
+        <div
+          class="notifications-button-row cds--row"
+        >
+          <button
+            class="btn-viewed cds--btn cds--btn--ghost"
+            type="button"
+          >
+            Mark all as viewed
+          </button>
+          <button
+            class="btn-all-notifications cds--btn cds--btn--ghost"
+            type="button"
+          >
+            See all notifications
+          </button>
+        </div>
+        <hr />
+        <div
+          class="notifications-central-container"
+        >
+          <div
+            class="notifications-central-vertical-center"
+          >
+            <div
+              class="empty-section-container"
+            >
+              <svg
+                aria-hidden="true"
+                class="empty-section-icon"
+                fill="currentColor"
+                focusable="false"
+                height="16"
+                preserveAspectRatio="xMidYMid meet"
+                viewBox="0 0 32 32"
+                width="16"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M16,12a4,4,0,1,1-4,4,4.0045,4.0045,0,0,1,4-4m0-2a6,6,0,1,0,6,6,6,6,0,0,0-6-6Z"
+                  transform="translate(0 .005)"
+                />
+                <path
+                  d="M6.854 5.375H8.854V10.333H6.854z"
+                  transform="rotate(-45 7.86 7.856)"
+                />
+                <path
+                  d="M2 15.005H7V17.005000000000003H2z"
+                />
+                <path
+                  d="M5.375 23.147H10.333V25.147H5.375z"
+                  transform="rotate(-45 7.86 24.149)"
+                />
+                <path
+                  d="M15 25.005H17V30.005H15z"
+                />
+                <path
+                  d="M23.147 21.668H25.147V26.625999999999998H23.147z"
+                  transform="rotate(-45 24.152 24.149)"
+                />
+                <path
+                  d="M25 15.005H30V17.005000000000003H25z"
+                />
+                <path
+                  d="M21.668 6.854H26.625999999999998V8.854H21.668z"
+                  transform="rotate(-45 24.152 7.856)"
+                />
+                <path
+                  d="M15 2.005H17V7.005H15z"
+                />
+              </svg>
+              <p
+                aria-level="2"
+                class="empty-section-title"
+                id="empty-section-heading"
+                role="heading"
+              >
+                There is no new notifications!
+              </p>
+              <div
+                aria-level="2"
+                class="empty-section-subtitle subtitle-section"
+                role="heading"
+              >
+                You can go to all notifications to see older ones.
+              </div>
+            </div>
+            <button
+              class="cds--btn cds--btn--md cds--layout--size-md cds--btn--primary"
+              type="button"
+            >
+              See all notifications
+              <svg
+                aria-hidden="true"
+                class="cds--btn__icon"
+                fill="currentColor"
+                focusable="false"
+                height="16"
+                preserveAspectRatio="xMidYMid meet"
+                viewBox="0 0 16 16"
+                width="16"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  d="M14.4,10.1L13,8.8V6.5c0-2.6-1.9-4.7-4.5-5v-1h-1v1C5,1.8,3,3.9,3,6.5v2.3l-1.4,1.3c-0.1,0.1-0.2,0.2-0.1,0.4V12 c0,0.3,0.2,0.5,0.4,0.5c0,0,0,0,0.1,0h3.5C5.5,13.9,6.6,15,8,15s2.5-1.1,2.5-2.5H14c0.3,0,0.5-0.2,0.5-0.4c0,0,0,0,0-0.1v-1.5 C14.5,10.4,14.4,10.2,14.4,10.1z M8,14c-0.8,0-1.5-0.7-1.5-1.5h3C9.5,13.3,8.8,14,8,14z M13.5,11.5h-11v-0.8l1.3-1.4 C3.9,9.3,4,9.1,4,9V6.5c0-2.2,1.8-4,4-4s4,1.8,4,4V9c0,0.1,0.1,0.3,0.1,0.4l1.4,1.3V11.5z"
+                />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div
+      aria-label="My Profile"
+      class="cds--header-panel profile-panel"
+    >
+      <div
+        class="right-title-section"
+      >
+        <h4>
+          My Profile
+        </h4>
+        <div
+          class="right-title-buttons"
+        >
+          <span
+            class="cds--popover-container cds--popover--caret cds--popover--high-contrast cds--popover--bottom cds--tooltip cds--icon-tooltip"
+          >
+            <div
+              class="cds--tooltip-trigger__wrapper"
+            >
+              <button
+                aria-labelledby="tooltip-_r_1b_"
+                class="close-btn cds--btn cds--btn--ghost cds--btn--icon-only"
+                type="button"
+              >
+                <svg
+                  aria-hidden="true"
+                  fill="currentColor"
+                  focusable="false"
+                  height="16"
+                  preserveAspectRatio="xMidYMid meet"
+                  viewBox="0 0 32 32"
+                  width="16"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <path
+                    d="M17.4141 16 24 9.4141 22.5859 8 16 14.5859 9.4143 8 8 9.4141 14.5859 16 8 22.5859 9.4143 24 16 17.4141 22.5859 24 24 22.5859 17.4141 16z"
+                  />
+                </svg>
+              </button>
+            </div>
+            <span
+              aria-hidden="true"
+              class="cds--popover"
+              id="tooltip-_r_1b_"
+              role="tooltip"
+            >
+              <span
+                class="cds--popover-content cds--tooltip-content"
+              >
+                Close
+              </span>
+              <span
+                class="cds--popover-caret"
+              />
+            </span>
+          </span>
+        </div>
+      </div>
+      <div
+        class="my-profile-container"
+      >
+        <div
+          class="user-info-section"
+        >
+          <div
+            class="user-avatar"
+          >
+            <div
+              class="initial-avatar-md initial-bg-t"
+            >
+              TU
+            </div>
+          </div>
+          <div
+            class="user-data"
+          >
+            <p
+              class="user-name"
+            >
+              Test User
+            </p>
+            <p
+              class="user-info-seconday"
+            >
+              BCeID: IDIR\\TUSER
+            </p>
+            <p
+              class="user-info-seconday"
+            >
+              test.user@example.com
+            </p>
+          </div>
+        </div>
+        <hr
+          class="divisory"
+        />
+        <nav
+          class="account-nav"
+        >
+          <ul>
+            <li>
+              <div
+                class="panel-section-light"
+              >
+                <span>
+                  Select organization
+                </span>
+              </div>
+              <div
+                class="org-selection-container"
+              >
+                <div
+                  class="org-selection-grid cds--grid"
+                >
+                  <div
+                    class="org-items-row cds--row"
+                  >
+                    <div
+                      class="cds--col"
+                    >
+                      <div
+                        class="empty-section-container"
+                      >
+                        <svg
+                          aria-hidden="true"
+                          class="empty-section-icon"
+                          fill="currentColor"
+                          focusable="false"
+                          height="16"
+                          preserveAspectRatio="xMidYMid meet"
+                          viewBox="0 0 32 32"
+                          width="16"
+                          xmlns="http://www.w3.org/2000/svg"
+                        >
+                          <path
+                            d="M30,28.5859l-4.6885-4.6884a8.028,8.028,0,1,0-1.414,1.414L28.5859,30ZM19,25a6,6,0,1,1,6-6A6.0066,6.0066,0,0,1,19,25Z"
+                          />
+                          <path
+                            d="M2 12H10V14H2z"
+                          />
+                          <path
+                            d="M2 2H18V4H2z"
+                          />
+                          <path
+                            d="M2 7H18V9H2z"
+                          />
+                        </svg>
+                        <p
+                          aria-level="2"
+                          class="empty-section-title"
+                          id="empty-section-heading"
+                          role="heading"
+                        >
+                          No organization found under your user
+                        </p>
+                        <div
+                          aria-level="2"
+                          class="empty-section-subtitle subtitle-section"
+                          role="heading"
+                        >
+                          Please contact your admin for access.
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </li>
+            <li>
+              <hr
+                class="divisory"
+              />
+              <div
+                class="panel-section-light"
+              >
+                <span>
+                  Options
+                </span>
+              </div>
+            </li>
+            <li
+              class="cds--side-nav__item"
+            >
+              <a
+                class="cds--side-nav__link"
+                tabindex="-1"
+              >
+                <div
+                  class="cds--side-nav__icon cds--side-nav__icon--small"
+                >
+                  <svg
+                    aria-hidden="true"
+                    fill="currentColor"
+                    focusable="false"
+                    height="16"
+                    preserveAspectRatio="xMidYMid meet"
+                    viewBox="0 0 32 32"
+                    width="16"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
+                    <switch>
+                      <g>
+                        <path
+                          d="M28 13h2v2h-2zM23.778 4.797l1.414-1.414 1.414 1.414-1.414 1.414zM15 0h2v2h-2zM6.808 6.233 5.393 4.818l1.415-1.414 1.414 1.414zM2 13h2v2H2zM13 30h6v2h-6zM11 26h10v2H11zM16 4C10.5 4 6 8.5 6 14c0 4.4 2 6.3 3.5 7.6 1 .9 1.5 1.5 1.5 2.4h2c0-1.8-1.1-2.9-2.2-3.9C9.4 18.9 8 17.5 8 14c0-4.4 3.6-8 8-8s8 3.6 8 8c0 3.5-1.4 4.9-2.8 6.1-1.1 1-2.2 2-2.2 3.9h2c0-.9.5-1.5 1.5-2.4C24 20.3 26 18.4 26 14c0-5.5-4.5-10-10-10z"
+                        />
+                        <path
+                          d="M0 0h32v32H0z"
+                          fill="none"
+                        />
+                      </g>
+                    </switch>
+                  </svg>
+                </div>
+                <span
+                  class="cds--side-nav__link-text"
+                >
+                  Change theme
+                </span>
+              </a>
+            </li>
+            <li
+              class="cds--side-nav__item"
+            >
+              <a
+                class="cds--side-nav__link"
+                tabindex="-1"
+              >
+                <div
+                  class="cds--side-nav__icon cds--side-nav__icon--small"
+                >
+                  <svg
+                    aria-hidden="true"
+                    fill="currentColor"
+                    focusable="false"
+                    height="16"
+                    preserveAspectRatio="xMidYMid meet"
+                    viewBox="0 0 32 32"
+                    width="16"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
+                    <path
+                      d="M26 4H28V28H26z"
+                    />
+                    <path
+                      d="M11.414 20.586 7.828 17 22 17 22 15 7.828 15 11.414 11.414 10 10 4 16 10 22 11.414 20.586z"
+                    />
+                  </svg>
+                </div>
+                <span
+                  class="cds--side-nav__link-text"
+                >
+                  Log out
+                </span>
+              </a>
+            </li>
+            <li>
+              <div
+                class="panel-section-light"
+              >
+                <span>
+                  Dev Zone
+                </span>
+              </div>
+            </li>
+            <li
+              class="cds--side-nav__item"
+            >
+              <a
+                class="cds--side-nav__link"
+                tabindex="-1"
+              >
+                <div
+                  class="cds--side-nav__icon cds--side-nav__icon--small"
+                >
+                  <svg
+                    aria-hidden="true"
+                    fill="currentColor"
+                    focusable="false"
+                    height="16"
+                    preserveAspectRatio="xMidYMid meet"
+                    viewBox="0 0 32 32"
+                    width="16"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
+                    <path
+                      d="M27.3069,6.1069,30,3.4141,28.5859,2,25.8931,4.6929,24.8,3.6a1.9328,1.9328,0,0,0-2.8,0L4,21.6V28h6.4l18-18a1.9329,1.9329,0,0,0,0-2.8ZM9.6,26H6V22.4L23.4,5,27,8.6Z"
+                    />
+                    <path
+                      d="M8.136 7.5H18.863999999999997V9.5H8.136z"
+                      transform="rotate(-45 13.5 8.5)"
+                    />
+                  </svg>
+                </div>
+                <span
+                  class="cds--side-nav__link-text"
+                >
+                  Log user object
+                </span>
+              </a>
+            </li>
+            <li
+              class="cds--side-nav__item"
+            >
+              <a
+                class="cds--side-nav__link"
+                tabindex="-1"
+              >
+                <div
+                  class="cds--side-nav__icon cds--side-nav__icon--small"
+                >
+                  <svg
+                    aria-hidden="true"
+                    fill="currentColor"
+                    focusable="false"
+                    height="16"
+                    preserveAspectRatio="xMidYMid meet"
+                    viewBox="0 0 32 32"
+                    width="16"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
+                    <path
+                      d="M28,10V28H10V10H28m0-2H10a2,2,0,0,0-2,2V28a2,2,0,0,0,2,2H28a2,2,0,0,0,2-2V10a2,2,0,0,0-2-2Z"
+                    />
+                    <path
+                      d="M4,18H2V4A2,2,0,0,1,4,2H18V4H4Z"
+                    />
+                  </svg>
+                </div>
+                <span
+                  class="cds--side-nav__link-text"
+                >
+                  Copy JWT
+                </span>
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </div>
+    <div
+      class="cds--side-nav__overlay cds--side-nav__overlay-active"
+    />
+    <nav
+      aria-label="Side menu"
+      class="cds--side-nav__navigation spar-side-nav false cds--side-nav cds--side-nav--expanded cds--side-nav--ux"
+      tabindex="-1"
+    >
+      <div
+        class="side-nav-top"
+      >
+        <div>
+          <li
+            class="cds--side-nav__item"
+          >
+            <a
+              class="cds--side-nav__link side-nav-category-name"
+              tabindex="0"
+            >
+              <span
+                class="cds--side-nav__link-text"
+              >
+                Main activities
+              </span>
+            </a>
+          </li>
+          <li
+            class="cds--side-nav__item"
+          >
+            <a
+              class="cds--side-nav__link side-nav-option"
+              tabindex="0"
+            >
+              <div
+                class="cds--side-nav__icon cds--side-nav__icon--small"
+              >
+                <svg
+                  aria-hidden="true"
+                  fill="currentColor"
+                  focusable="false"
+                  height="16"
+                  preserveAspectRatio="xMidYMid meet"
+                  viewBox="0 0 32 32"
+                  width="16"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <path
+                    d="M24 21H26V26H24z"
+                  />
+                  <path
+                    d="M20 16H22V26H20z"
+                  />
+                  <path
+                    d="M11,26a5.0059,5.0059,0,0,1-5-5H8a3,3,0,1,0,3-3V16a5,5,0,0,1,0,10Z"
+                  />
+                  <path
+                    d="M28,2H4A2.002,2.002,0,0,0,2,4V28a2.0023,2.0023,0,0,0,2,2H28a2.0027,2.0027,0,0,0,2-2V4A2.0023,2.0023,0,0,0,28,2Zm0,9H14V4H28ZM12,4v7H4V4ZM4,28V13H28.0007l.0013,15Z"
+                  />
+                </svg>
+              </div>
+              <span
+                class="cds--side-nav__link-text"
+              >
+                Dashboard
+              </span>
+            </a>
+          </li>
+          <li
+            class="cds--side-nav__item"
+          >
+            <a
+              class="cds--side-nav__link side-nav-option"
+              tabindex="0"
+            >
+              <div
+                class="cds--side-nav__icon cds--side-nav__icon--small"
+              >
+                <svg
+                  aria-hidden="true"
+                  fill="currentColor"
+                  focusable="false"
+                  height="16"
+                  preserveAspectRatio="xMidYMid meet"
+                  viewBox="0 0 32 32"
+                  width="16"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <path
+                    d="M24.5,30a5.202,5.202,0,0,1-4.626-8.08L23.49,16.5382a1.217,1.217,0,0,1,2.02,0L29.06,21.8154A5.4921,5.4921,0,0,1,30,24.751,5.385,5.385,0,0,1,24.5,30Zm0-11.38-2.9356,4.3672A3.2079,3.2079,0,0,0,24.5,28,3.3855,3.3855,0,0,0,28,24.751a3.4354,3.4354,0,0,0-.63-1.867Z"
+                  />
+                  <path
+                    d="M11,16V11h1a4.0045,4.0045,0,0,0,4-4V4H13a3.9779,3.9779,0,0,0-2.7468,1.1067A6.0034,6.0034,0,0,0,5,2H2V5a6.0066,6.0066,0,0,0,6,6H9v5H2v2H16V16ZM13,6h1V7a2.002,2.002,0,0,1-2,2H11V8A2.002,2.002,0,0,1,13,6ZM8,9A4.0045,4.0045,0,0,1,4,5V4H5A4.0045,4.0045,0,0,1,9,8V9Z"
+                  />
+                  <path
+                    d="M2 21H16V23H2z"
+                  />
+                  <path
+                    d="M2 26H16V28H2z"
+                  />
+                </svg>
+              </div>
+              <span
+                class="cds--side-nav__link-text"
+              >
+                Seedlots
+              </span>
+            </a>
+          </li>
+        </div>
+      </div>
+      <div>
+        <div
+          class="panel-section"
+        >
+          <span>
+            undefined
+          </span>
+        </div>
+      </div>
+    </nav>
+  </header>
+</DocumentFragment>
+`;
