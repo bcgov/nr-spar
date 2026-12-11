@@ -17,4 +17,5 @@ export interface CreateGermTrayRequest {
   activityTypeCd: string;
   riaSkey: number;
   actualBeginDtTm: string | null;
+  activityUpdateTimestamp: string | null;
 }
