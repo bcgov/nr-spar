@@ -177,7 +177,8 @@ public class TestResultService {
           dto.seedlotNumber(),
           dto.familyLotNumber(),
           dto.vegetationState(),
-          dayZero);
+          dayZero,
+          repsOutOfTolerance(dto));
 
     } catch (IncorrectResultSizeDataAccessException ex) {
       SparLog.error("Data integrity issue: multiple rows found for RIA_SKEY {}", riaKey, ex);
@@ -214,17 +215,8 @@ public class TestResultService {
     GermCountService.readReplicates(
         testRepGermRepository.findByRiaKeyOrderByReplicateNumber(riaKey), totalSeeds, accepted);
 
-    List<GermCountSlotDto> days = germCountRepository.findById(riaKey)
-        .map(germCountMapper::buildSlots)
-        .orElse(List.of())
-        .stream()
-        .filter(s -> s.countDt() != null)
-        .sorted(Comparator.comparingInt(GermCountSlotDto::slotIndex))
-        .toList();
-    List<Integer[]> counts = days.stream()
-        .map(s -> new Integer[] {
-            s.rep1NoSeedsGerm(), s.rep2NoSeedsGerm(), s.rep3NoSeedsGerm(), s.rep4NoSeedsGerm()})
-        .toList();
+    List<GermCountSlotDto> days = datedSlots(riaKey);
+    List<Integer[]> counts = repCounts(days);
     if (days.isEmpty()) {
       throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
           "Enter germination counts with a count date before calculating");
@@ -255,6 +247,43 @@ public class TestResultService {
     testResultRepository.saveAndFlush(test);
     SparLog.info("Germination metrics calculated for RIA_SKEY: {}", riaKey);
     return getGerminationTestHeader(riaKey);
+  }
+
+  /** The stored count days that have a count date, in slot order. */
+  private List<GermCountSlotDto> datedSlots(BigDecimal riaKey) {
+    return germCountRepository.findById(riaKey)
+        .map(germCountMapper::buildSlots)
+        .orElse(List.of())
+        .stream()
+        .filter(s -> s.countDt() != null)
+        .sorted(Comparator.comparingInt(GermCountSlotDto::slotIndex))
+        .toList();
+  }
+
+  private static List<Integer[]> repCounts(List<GermCountSlotDto> days) {
+    return days.stream()
+        .map(s -> new Integer[] {
+            s.rep1NoSeedsGerm(), s.rep2NoSeedsGerm(), s.rep3NoSeedsGerm(), s.rep4NoSeedsGerm()})
+        .toList();
+  }
+
+  /**
+   * The derived "Reps out of tolerance" field (#2915). Before the test ends the tolerance in force
+   * now applies, as Complete sets Test End to now.
+   */
+  private String repsOutOfTolerance(GerminationTestHeaderDto dto) {
+    Integer[] totalSeeds = new Integer[4];
+    boolean[] accepted = new boolean[4];
+    GermCountService.readReplicates(
+        testRepGermRepository.findByRiaKeyOrderByReplicateNumber(dto.riaSkey()),
+        totalSeeds, accepted);
+    LocalDateTime testEnd =
+        dto.actualEndDtTm() != null ? dto.actualEndDtTm() : LocalDateTime.now();
+    return GerminationMetrics.repsOutOfTolerance(
+        repCounts(datedSlots(dto.riaSkey())), totalSeeds, accepted,
+        average -> testResultRepository.findTolerancePct(dto.activityTypeCd(),
+                dto.testCategoryCd(), dto.vegetationState(), testEnd, average)
+            .stream().findFirst().orElse(null));
   }
 
   /** Says exactly which date the day numbers are waiting for (QA counts from germinator entry). */

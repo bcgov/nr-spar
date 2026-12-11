@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.atLeast;
@@ -1240,6 +1241,28 @@ class TestResultServiceTest {
   }
 
   @Test
+  @DisplayName("getGerminationTestHeader derives Reps out of tolerance (#2915)")
+  void getGerminationTestHeader_derivesRepsOutOfTolerance() {
+    BigDecimal riaKey = new BigDecimal("1234567890");
+    when(testResultRepository.findGerminationTestHeaderByRiaKey(riaKey))
+        .thenReturn(Optional.of(createHeaderDto(riaKey)));
+    when(testRepGermRepository.findByRiaKeyOrderByReplicateNumber(riaKey)).thenReturn(List.of(
+        makeReplicate(riaKey, 1, 100), makeReplicate(riaKey, 2, 100),
+        makeReplicate(riaKey, 3, 100), makeReplicate(riaKey, 4, 100)));
+    GermCountEntity counts = new GermCountEntity();
+    when(germCountRepository.findById(riaKey)).thenReturn(Optional.of(counts));
+    when(germCountMapper.buildSlots(counts)).thenReturn(List.of(new GermCountSlotDto(
+        1, null, LocalDate.parse("2026-04-17"), 2, 89, 95, 97, 99, null)));
+    // Looked up by activity type, category, species and the test end, at the exact average.
+    when(testResultRepository.findTolerancePct(eq("G64"), eq("TST"), eq("SX"),
+        eq(LocalDateTime.parse("2026-04-18T16:00:00")),
+        argThat(avg -> avg.compareTo(new BigDecimal("95")) == 0)))
+        .thenReturn(List.of(new BigDecimal("8")));
+
+    assertEquals("#1", testResultService.getGerminationTestHeader(riaKey).repsOutOfTolerance());
+  }
+
+  @Test
   @DisplayName("getGerminationTestHeader should throw 404 when riaKey is not found")
   void getGerminationTestHeader_shouldThrowNotFound() {
     BigDecimal riaKey = new BigDecimal("9999999999");
@@ -1315,7 +1338,8 @@ class TestResultServiceTest {
         "64132", // seedlotNumber
         null, // familyLotNumber
         "SX", // vegetationState
-        null // dayZero
+        null, // dayZero
+        null // repsOutOfTolerance
         );
   }
 
@@ -1486,7 +1510,7 @@ class TestResultServiceTest {
         RIA_KEY, "G23", null, null, "STD", null, null, 0, 0, null, -1, null,
         null, null, null, null, null, null, null, 21, "DY", null, null, null,
         null, null, null, null, null, null, null, null, "RTS", TST_TS, RIA_TS,
-        null, null, null, null, null);
+        null, null, null, null, null, null);
   }
 
   private void mockHappyPathRepos() {
@@ -1862,7 +1886,7 @@ class TestResultServiceTest {
         RIA_KEY, "G23", null, null, "QA", null, null, 0, 0, null, -1, null,
         null, null, null, null, null, null, null, 21, "DY", null, null, null,
         QA_ENTRY, null, null, null, null, null, null, null, "RTS", TST_TS, RIA_TS,
-        null, null, null, null, null);
+        null, null, null, null, null, null);
   }
 
   private static GermCountSlotDto slot(int index, int day, int r1, int r2, int r3, int r4) {
@@ -1962,7 +1986,7 @@ class TestResultServiceTest {
         RIA_KEY, "G10", null, null, "QA", null, null, 0, 0, null, -1, null,
         null, null, null, null, null, null, null, 21, "DY", null, null, null,
         null, null, null, null, null, null, null, null, "RTS", TST_TS, RIA_TS,
-        null, null, null, null, null);
+        null, null, null, null, null, null);
     when(testResultRepository.findGerminationTestHeaderByRiaKey(RIA_KEY))
         .thenReturn(Optional.of(noEntry));
     when(testResultRepository.findByIdForUpdate(RIA_KEY)).thenReturn(Optional.of(openTest()));

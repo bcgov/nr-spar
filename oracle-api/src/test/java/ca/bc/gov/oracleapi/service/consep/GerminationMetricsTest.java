@@ -137,4 +137,59 @@ class GerminationMetricsTest {
     assertNull(GerminationMetrics.dayZero("STD", null, LocalDate.of(2026, 5, 10), 24, 0));
     assertNull(GerminationMetrics.dayZero("QA", LocalDateTime.of(2026, 5, 1, 9, 0), null, 0, 0));
   }
+
+  // #2915 "Reps out of tolerance".
+
+  private static String tolerance(List<Integer[]> counts, Integer[] seeds, boolean[] accepted,
+      String tolerancePct) {
+    return GerminationMetrics.repsOutOfTolerance(counts, seeds, accepted,
+        avg -> tolerancePct == null ? null : new BigDecimal(tolerancePct));
+  }
+
+  /** The docx example: reps 89/95/97/99, average 95, spread 10 > 8, Rep 1 is furthest. */
+  @Test
+  void tolerance_docxExample() {
+    BigDecimal[] seenAverage = new BigDecimal[1];
+    String out = GerminationMetrics.repsOutOfTolerance(
+        List.<Integer[]>of(reps(80, 90, 90, 90), reps(9, 5, 7, 9)), SEEDS_100, ALL_ACCEPTED,
+        avg -> {
+          seenAverage[0] = avg;
+          return new BigDecimal("8");
+        });
+    assertEquals("#1", out);
+    assertEquals(0, new BigDecimal("95").compareTo(seenAverage[0]));
+  }
+
+  @Test
+  void tolerance_spreadEqualToTolerance_isWithin() {
+    assertNull(tolerance(List.<Integer[]>of(reps(89, 95, 97, 97)), SEEDS_100, ALL_ACCEPTED, "8"));
+  }
+
+  @Test
+  void tolerance_tieListsEveryFurthestRep() {
+    // average 90; reps 1 and 3 are both 10 away
+    assertEquals("#1,#3",
+        tolerance(List.<Integer[]>of(reps(80, 90, 100, 90)), SEEDS_100, ALL_ACCEPTED, "8"));
+  }
+
+  @Test
+  void tolerance_ignoresRejectedReps_andUnrounded() {
+    // Rep 4 rejected. 1/3 = 33.33.., 2/3 = 66.66.., 3/3 = 100 -> average 66.66.., spread 66.66..
+    // Reps 1 and 3 are both exactly 33.33.. away: a tie only exact arithmetic sees.
+    assertEquals("#1,#3", tolerance(List.<Integer[]>of(reps(1, 2, 3, 0)),
+        new Integer[] {3, 3, 3, 100}, new boolean[] {true, true, true, false}, "66.66"));
+    assertNull(tolerance(List.<Integer[]>of(reps(1, 2, 3, 0)),
+        new Integer[] {3, 3, 3, 100}, new boolean[] {true, true, true, false}, "66.67"));
+  }
+
+  @Test
+  void tolerance_noToleranceRow_isBlank() {
+    assertNull(tolerance(List.<Integer[]>of(reps(0, 100, 0, 100)), SEEDS_100, ALL_ACCEPTED, null));
+  }
+
+  @Test
+  void tolerance_fewerThanTwoAcceptedReps_isBlank() {
+    assertNull(tolerance(List.<Integer[]>of(reps(0, 100, 0, 100)), SEEDS_100,
+        new boolean[] {false, true, false, false}, "1"));
+  }
 }
