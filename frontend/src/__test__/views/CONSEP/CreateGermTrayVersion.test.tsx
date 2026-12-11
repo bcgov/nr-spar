@@ -3,7 +3,7 @@ import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import CreateGermTray from '../../../views/CONSEP/TestingActivities/TestSearch/ToolbarControls/CreateGermTray';
 import { TestingSearchResponseType } from '../../../types/consep/TestingSearchType';
 
@@ -23,6 +23,10 @@ const row: TestingSearchResponseType = {
 };
 
 describe('Create Germ Tray activity versions', () => {
+  beforeEach(() => {
+    assign.mockReset().mockResolvedValue([{ germinatorTrayId: 7 }]);
+  });
+
   it('sends each selected activity version, including a legacy null', async () => {
     const client = new QueryClient();
     render(
@@ -31,6 +35,7 @@ describe('Create Germ Tray activity versions', () => {
           <CreateGermTray
             selectedRows={[row, { ...row, riaSkey: 13, activityUpdateTimestamp: null }]}
             onClose={vi.fn()}
+            onConflictReload={vi.fn().mockResolvedValue(undefined)}
           />
         </QueryClientProvider>
       </MemoryRouter>
@@ -41,5 +46,61 @@ describe('Create Germ Tray activity versions', () => {
       expect.objectContaining({ riaSkey: 12, activityUpdateTimestamp: '2025-01-01T10:00:00.123456' }),
       expect.objectContaining({ riaSkey: 13, activityUpdateTimestamp: null })
     ]));
+  });
+
+  it('shows a locked conflict state and reloads search results on request', async () => {
+    assign.mockRejectedValueOnce(Object.assign(
+      new Error('Conflict'),
+      { response: { status: 409, data: { code: 'EDIT_CONFLICT' } } }
+    ));
+    const onClose = vi.fn();
+    const onConflictReload = vi.fn().mockResolvedValue(undefined);
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient()}>
+          <CreateGermTray
+            selectedRows={[row]}
+            onClose={onClose}
+            onConflictReload={onConflictReload}
+          />
+        </QueryClientProvider>
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create germination tray' }));
+    expect(await screen.findByText('Conflict detected')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create germination tray' })).toBeDisabled();
+    expect(screen.queryByText('Assign germinator trays API request failed')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reload form' }));
+    await waitFor(() => expect(onConflictReload).toHaveBeenCalledTimes(1));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the conflict state visible if reloading search results fails', async () => {
+    assign.mockRejectedValueOnce(Object.assign(
+      new Error('Conflict'),
+      { response: { status: 409, data: { code: 'EDIT_CONFLICT' } } }
+    ));
+    const onConflictReload = vi.fn().mockRejectedValue(new Error('Search failed'));
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient()}>
+          <CreateGermTray
+            selectedRows={[row]}
+            onClose={vi.fn()}
+            onConflictReload={onConflictReload}
+          />
+        </QueryClientProvider>
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create germination tray' }));
+    await screen.findByText('Conflict detected');
+    fireEvent.click(screen.getByRole('button', { name: 'Reload form' }));
+
+    expect(await screen.findByText('Failed to reload the latest search results. Please try again.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create germination tray' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Reload form' })).toBeInTheDocument();
   });
 });
