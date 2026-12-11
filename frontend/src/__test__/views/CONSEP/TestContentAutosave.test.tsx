@@ -226,6 +226,8 @@ describe.each([
       () => expect(screen.getByText('Conflict detected')).toBeInTheDocument(),
       { timeout: 3000 }
     );
+    expect(screen.getByRole('button', { name: /Complete test/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Calculate average/i })).toBeDisabled();
 
     autosaveMock.mockClear();
     fireEvent.change(comments, { target: { value: 'edit two' } });
