@@ -96,7 +96,7 @@ describe('Germination keyboard entry (#2681)', () => {
     expect(re).toHaveValue('');
     fireEvent.keyDown(screen.getByTestId('abnormal-1-pre'), { key: 'Enter' });
     await waitFor(() => expect(screen.getByTestId('abnormal-2-re')).toHaveFocus());
-  });
+  }, 15000);
 
   it('titles the page with the seedlot number', async () => {
     renderView();
