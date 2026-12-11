@@ -461,6 +461,17 @@ const TestSearch = () => {
     );
   };
 
+  const handleConflictReload = async () => {
+    const sort = sorting[0];
+    await searchMutation.mutateAsync({
+      filter: buildSearchCriteria(),
+      page: paginationInfo.pageNumber,
+      size: paginationInfo.pageSize,
+      sortBy: sort?.id,
+      sortDirection: sort?.desc ? 'desc' : 'asc'
+    });
+  };
+
   const updateSearchParams = <K extends keyof ActivitySearchRequest>(
     prev: ActivitySearchRequest,
     key: K,
@@ -1046,6 +1057,7 @@ const TestSearch = () => {
           onPageChange={handlePageChange}
           onExportData={handleExportData}
           onSortingChange={handleSortingChange}
+          onConflictReload={handleConflictReload}
         />
       ) : (
         <TablePlaceholder />

@@ -5,13 +5,16 @@ import { useMutation } from '@tanstack/react-query';
 import ROUTES from '../../../../../../routes/constants';
 import { assignGerminatorTrays } from '../../../../../../api-service/consep/germinatorTrayAPI';
 import { GermTrayCreateResponseType } from '../../../../../../types/consep/GerminatorTrayType';
+import EditConflictBanner from '../../../../../../components/CONSEP/EditConflictBanner';
+import isEditConflict from '../../../hooks/isEditConflict';
 import { GermTrayOptions, CreateGermTrayProps, CreateGermTrayRequest } from './definitions';
 import './styles.scss';
 
 const CreateGermTray = (
   {
     selectedRows,
-    onClose
+    onClose,
+    onConflictReload
   }: CreateGermTrayProps
 ) => {
   const [options, setOptions] = useState<GermTrayOptions>({
@@ -24,6 +27,7 @@ const CreateGermTray = (
     status: 'error' | 'info' | 'success' | 'warning';
     message: string;
   } | null>(null);
+  const [isConflict, setIsConflict] = useState(false);
   const navigate = useNavigate();
 
   const createGerminatorTrayMutation = useMutation({
@@ -34,6 +38,11 @@ const CreateGermTray = (
       navigate(`${ROUTES.MAINTAIN_GERMINATION_TRAY_SCREEN}?trayIds=${trayIds}`);
     },
     onError: (error: any) => {
+      if (isEditConflict(error)) {
+        setAlert(null);
+        setIsConflict(true);
+        return;
+      }
       const message = error.response?.data?.message || error.message || 'Assign germinator trays API request failed';
       setAlert({ status: 'error', message });
     }
@@ -47,6 +56,7 @@ const CreateGermTray = (
   };
 
   const handleSubmit = () => {
+    if (isConflict || createGerminatorTrayMutation.isPending) return;
     if (selectedRows.some((row) => row.activityUpdateTimestamp === undefined)) {
       setAlert({ status: 'error', message: 'Activity version is missing. Refresh the search results and try again.' });
       return;
@@ -60,8 +70,22 @@ const CreateGermTray = (
     createGerminatorTrayMutation.mutate(requestPayload);
   };
 
+  const handleConflictReload = async () => {
+    setAlert(null);
+    try {
+      await onConflictReload();
+      onClose();
+    } catch {
+      setAlert({
+        status: 'error',
+        message: 'Failed to reload the latest search results. Please try again.'
+      });
+    }
+  };
+
   return (
     <div className="consep-create-germ-tray-modal">
+      {isConflict && <EditConflictBanner onReload={handleConflictReload} />}
       {alert?.message && (
         <InlineNotification
           className="consep-create-germ-tray-modal-alert"
@@ -100,7 +124,11 @@ const CreateGermTray = (
         <Button kind="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button kind="primary" onClick={handleSubmit} disabled={createGerminatorTrayMutation.isPending}>
+        <Button
+          kind="primary"
+          onClick={handleSubmit}
+          disabled={createGerminatorTrayMutation.isPending || isConflict}
+        >
           Create germination tray
         </Button>
       </div>

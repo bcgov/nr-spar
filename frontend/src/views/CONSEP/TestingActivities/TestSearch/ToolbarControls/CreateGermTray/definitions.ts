@@ -11,6 +11,7 @@ export interface GermTrayOptions {
 export interface CreateGermTrayProps {
   selectedRows: TestingSearchResponseType[];
   onClose: () => void;
+  onConflictReload: () => Promise<void>;
 }
 
 export interface CreateGermTrayRequest {
