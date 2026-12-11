@@ -27,8 +27,12 @@ describe('EditConflictBanner', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close conflict message' }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(onReload).not.toHaveBeenCalled();
+    expect(screen.getByRole('status')).toHaveTextContent(/Conflict detected/);
+    fireEvent.click(screen.getByRole('button', { name: 'Reload form' }));
+    expect(onReload).toHaveBeenCalledTimes(1);
 
     rerender(<></>);
+    onReload.mockClear();
     rerender(<EditConflictBanner onReload={onReload} />);
     expect(screen.getByRole('alert')).toBeInTheDocument();
   });

@@ -228,6 +228,10 @@ describe.each([
     );
     expect(screen.getByRole('button', { name: /Complete test/i })).toBeDisabled();
     expect(screen.getByRole('button', { name: /Calculate average/i })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Close conflict message' }));
+    expect(screen.queryByRole('button', { name: 'Close conflict message' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reload form' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Complete test/i })).toBeDisabled();
 
     autosaveMock.mockClear();
     fireEvent.change(comments, { target: { value: 'edit two' } });
@@ -237,10 +241,10 @@ describe.each([
 
     // A 409 means someone else saved: Reload brings their newer record.
     testOverrides = { updateTimestamp: '2025-03-01T00:00:00' };
-    fireEvent.click(screen.getByRole('button', { name: /Reload/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reload form' }));
     await waitFor(() => expect(screen.queryByText('Conflict detected')).not.toBeInTheDocument());
     // The 409 was a failed attempt too; after Reload nothing is unsaved.
-    expect(screen.queryByText(/Not saved/)).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText(/Not saved/)).not.toBeInTheDocument());
   });
 
   const completeTest = async () => {
