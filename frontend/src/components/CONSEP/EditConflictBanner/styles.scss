@@ -7,3 +7,11 @@
   list-style-type: disc;
   margin: 1rem 0 0 1.5rem;
 }
+
+.edit-conflict-banner__dismissed {
+  align-items: center;
+  display: flex;
+  gap: 1rem;
+  justify-content: flex-end;
+  margin: 0.5rem 0;
+}
