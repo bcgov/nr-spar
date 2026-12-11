@@ -24,6 +24,7 @@ import ca.bc.gov.backendstartapi.security.LoggedUserService;
 import ca.bc.gov.backendstartapi.security.TestUserInfos;
 import ca.bc.gov.backendstartapi.security.UserInfo;
 import com.fasterxml.jackson.databind.json.JsonMapper;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -353,6 +354,157 @@ class SeedlotSearchServiceTest {
     // 5 seedlots exist, but only 63001 (FDI) and 63003 (SX) match and are in scope, so a limit
     // of 2 is enough: the limit is checked after filtering.
     assertEquals(2, page.getTotalElements());
+  }
+
+  // ---------------------------------------------------------------- search box (q)
+
+  /** One OR group per typed word, as the seedlot table sends it. */
+  private static FilterGroup searchBox(String... words) {
+    List<FilterGroup> groups =
+        Arrays.stream(words)
+            .map(
+                w ->
+                    new FilterGroup(
+                        Logic.OR,
+                        List.of(
+                            criterion("q", SearchOperator.CONTAINS, w),
+                            criterion("statusDescription", SearchOperator.CONTAINS, w)),
+                        null))
+            .toList();
+    return new FilterGroup(Logic.AND, null, groups);
+  }
+
+  @Test
+  @DisplayName("Search box matches part of a seedlot number")
+  void searchPartialNumber() {
+    loginAsTscAdmin();
+    var response = service.search(new SearchRequest(searchBox("3002"), null, null, null));
+
+    assertEquals(List.of("63002"), numbers(response));
+  }
+
+  @Test
+  @DisplayName("Search box is case-insensitive on codes and the class label")
+  void searchCodesAndClassLabel() {
+    loginAsTscAdmin();
+
+    assertEquals(
+        List.of("63005", "63001"),
+        numbers(service.search(new SearchRequest(searchBox("FDI"), null, null, null))));
+    assertEquals(
+        List.of("63003"),
+        numbers(service.search(new SearchRequest(searchBox("B-Class"), null, null, null))));
+  }
+
+  @Test
+  @DisplayName("Search box words are ANDed and may match different fields")
+  void searchWordsAnded() {
+    loginAsTscAdmin();
+    var response = service.search(new SearchRequest(searchBox("sx", "pend"), null, null, null));
+
+    assertEquals(List.of("63003"), numbers(response));
+  }
+
+  @Test
+  @DisplayName("Search box matches the status description through the lookup table")
+  void searchStatusDescription() {
+    loginAsTscAdmin();
+    var response = service.search(new SearchRequest(searchBox("submit"), null, null, null));
+
+    assertEquals(List.of("63004", "63002"), numbers(response));
+  }
+
+  @Test
+  @DisplayName("Search box matches the declared user, backslash included")
+  void searchDeclaredUser() {
+    loginAsTscAdmin();
+    var response = service.search(new SearchRequest(searchBox("idir\\jdoe"), null, null, null));
+
+    assertEquals(List.of("63001"), numbers(response));
+  }
+
+  @Test
+  @DisplayName("Search box treats % and _ literally")
+  void searchEscapesWildcards() {
+    loginAsTscAdmin();
+
+    var percent = new SearchRequest(searchBox("%"), null, null, null);
+    assertEquals(0, service.search(percent).page().totalElements());
+    var underscore = new SearchRequest(searchBox("6_00"), null, null, null);
+    assertEquals(0, service.search(underscore).page().totalElements());
+  }
+
+  @Test
+  @DisplayName("Search box never widens the access scope")
+  void searchWithinScope() {
+    loginWithClients(List.of("00012797"));
+    var response = service.search(new SearchRequest(searchBox("jdoe"), null, null, null));
+
+    assertEquals(List.of("63001"), numbers(response));
+  }
+
+  @Test
+  @DisplayName("Search box combines with a client filter, as My Seedlots sends it")
+  void searchWithClientFilter() {
+    loginWithClients(List.of("00012797", "00099999"));
+    var filter =
+        new FilterGroup(
+            Logic.AND,
+            List.of(criterion("applicantClientNumber", SearchOperator.EQ, "00099999")),
+            searchBox("sx").groups());
+    var response = service.search(new SearchRequest(filter, null, null, null));
+
+    assertEquals(List.of("63004"), numbers(response));
+  }
+
+  @Test
+  @DisplayName("q only allows CONTAINS")
+  void searchOnlyContains() {
+    loginAsTscAdmin();
+    var filter = and(criterion("q", SearchOperator.EQ, "63001"));
+
+    assertThrows(
+        InvalidSearchException.class,
+        () -> service.search(new SearchRequest(filter, null, null, null)));
+  }
+
+  @Test
+  @DisplayName("q is filter-only, not sortable")
+  void searchNotSortable() {
+    loginAsTscAdmin();
+    var sort = List.of(new SortOrder("q", Direction.ASC));
+
+    assertThrows(
+        InvalidSearchException.class,
+        () -> service.search(new SearchRequest(null, sort, null, null)));
+  }
+
+  @Test
+  @DisplayName("Every table column can be sorted on the server")
+  void sortByTableColumns() {
+    loginAsTscAdmin();
+    for (String field :
+        List.of(
+            "seedlotNumber", "geneticClass", "species", "statusDescription", "declaredUserId",
+            "declaredAt", "applicantClientNumber", "locationCode", "createdAt", "updatedAt",
+            "approvedAt")) {
+      var sort = List.of(new SortOrder(field, Direction.DESC));
+      assertEquals(
+          5,
+          service.search(new SearchRequest(null, sort, null, null)).page().totalElements(),
+          field);
+    }
+  }
+
+  @Test
+  @DisplayName("Sort by status description orders by the displayed text")
+  void sortByStatusDescription() {
+    loginAsTscAdmin();
+    var sort = List.of(new SortOrder("statusDescription", Direction.ASC));
+    var response = service.search(new SearchRequest(null, sort, null, null));
+
+    // Pending (63001, 63003, 63005) before Submitted (63002, 63004); tiebreaker is the number.
+    assertEquals(List.of("63001", "63003", "63005", "63002", "63004"), numbers(response));
   }
 
   @Test

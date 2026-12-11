@@ -10,6 +10,10 @@ SELECT c.column_name
 FROM information_schema.columns c
 WHERE c.table_schema = '$DB_NAME'
   AND c.table_name = 'seedlot'
+  -- Generated search column (V53), rebuilt from audited columns; not audited itself.
+  AND c.column_name NOT IN (
+    'search_text'
+  )
 "
 
 __SEEDLOT_AUDIT_QUERY="

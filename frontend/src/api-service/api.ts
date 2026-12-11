@@ -14,8 +14,9 @@ const api = {
     ...params
   }),
 
-  post: (url: string, data: any, useMultipart = false) => axios.post(url, data, {
-    headers: getHeader(useMultipart)
+  post: (url: string, data: any, useMultipart = false, signal?: AbortSignal) => axios.post(url, data, {
+    headers: getHeader(useMultipart),
+    signal
   }),
 
   put: (url: string, data: any) => axios.put(url, data, {
