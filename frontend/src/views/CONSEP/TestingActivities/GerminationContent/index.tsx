@@ -28,6 +28,7 @@ import Breadcrumbs from '../../../../components/Breadcrumbs';
 import PageTitle from '../../../../components/PageTitle';
 import StatusTag from '../../../../components/StatusTag';
 import SaveStatus from '../../../../components/CONSEP/SaveStatus';
+import EditConflictBanner from '../../../../components/CONSEP/EditConflictBanner';
 import SummaryGrid, { type SummaryColumn } from '../../../../components/CONSEP/SummaryGrid';
 import TestHistory from '../TestSearch/ToolbarControls/TestHistory';
 import ButtonGroup from '../ButtonGroup';
@@ -578,6 +579,7 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
 
   return (
     <FlexGrid className="consep-germination-content">
+      {isConflict && <EditConflictBanner onReload={handleReloadOnConflict} />}
       {alert?.message && (
         <InlineNotification
           lowContrast
@@ -642,7 +644,12 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
               {isCompleted && <StatusTag type="Completed" renderIcon={CheckmarkFilled} />}
               {isAccepted && <StatusTag type="Accepted" renderIcon={CheckmarkFilled} />}
             </>
-            <SaveStatus status={saveStatus} onRetry={flush} onReload={handleReloadOnConflict} />
+            <SaveStatus
+              status={saveStatus}
+              onRetry={flush}
+              onReload={handleReloadOnConflict}
+              compactConflict
+            />
           </Row>
           <Row className="consep-germination-content-summary">
             <SummaryGrid

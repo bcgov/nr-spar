@@ -51,6 +51,7 @@ import {
 import useTestAutosave from '../hooks/useTestAutosave';
 import isEditConflict from '../hooks/isEditConflict';
 import SaveStatus from '../../../../components/CONSEP/SaveStatus';
+import EditConflictBanner from '../../../../components/CONSEP/EditConflictBanner';
 
 import './styles.scss';
 
@@ -486,7 +487,7 @@ const PurityContent = () => {
                     size="md"
                     kind="tertiary"
                     renderIcon={Add}
-                    disabled={isLocked}
+                    disabled={isLocked || isConflict}
                     onClick={() => addImpurity(replicateNumber)}
                   >
                     {fieldsConfig.impuritySection.buttonText}
@@ -501,6 +502,7 @@ const PurityContent = () => {
 
   return (
     <FlexGrid className="consep-purity-content">
+      {isConflict && <EditConflictBanner onReload={handleReloadOnConflict} />}
       {
         alert?.message
         && (
@@ -571,7 +573,12 @@ const PurityContent = () => {
               : null
           }
         </>
-        <SaveStatus status={saveStatus} onRetry={saveNow} onReload={handleReloadOnConflict} />
+        <SaveStatus
+          status={saveStatus}
+          onRetry={saveNow}
+          onReload={handleReloadOnConflict}
+          compactConflict
+        />
       </Row>
       <Row className="consep-purity-content-activity-summary">
         <ActivitySummary
@@ -602,7 +609,7 @@ const PurityContent = () => {
             config={fieldsConfig.startDate}
             value={activityRecord?.actualBeginDateTime}
             invalid={!isDateRangeValid}
-            disabled={isLocked}
+            disabled={isLocked || isConflict}
             onChange={(value) => updateActivityRecord({ actualBeginDateTime: value })}
           />
         </Column>
@@ -612,14 +619,14 @@ const PurityContent = () => {
             config={fieldsConfig.endDate}
             value={activityRecord?.actualEndDateTime}
             invalid={!isDateRangeValid}
-            disabled={isLocked}
+            disabled={isLocked || isConflict}
             onChange={(value) => updateActivityRecord({ actualEndDateTime: value })}
           />
         </Column>
         <Column sm={2} md={2} lg={5} xlg={5}>
           <ComboBox
             className="category-combobox"
-            disabled={isLocked}
+            disabled={isLocked || isConflict}
             id="purity-content-category"
             name="category"
             items={fieldsConfig.category.options}
@@ -657,7 +664,7 @@ const PurityContent = () => {
             rows={1}
             maxCount={500}
             enableCounter
-            disabled={isLocked}
+            disabled={isLocked || isConflict}
             value={activityRecord?.riaComment || ''}
             onChange={(e: { target: { value: string } }) => {
               updateActivityRecord({

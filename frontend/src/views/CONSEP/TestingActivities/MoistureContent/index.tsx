@@ -38,6 +38,7 @@ import ActivityDateField from '../ActivityDateField';
 import { mccReplicatesChecker } from './utils';
 import useTestAutosave from '../hooks/useTestAutosave';
 import SaveStatus from '../../../../components/CONSEP/SaveStatus';
+import EditConflictBanner from '../../../../components/CONSEP/EditConflictBanner';
 
 import {
   fieldsConfig, mccVariations
@@ -318,6 +319,7 @@ const MoistureContent = () => {
 
   return (
     <FlexGrid className="consep-moisture-content">
+      {isConflict && <EditConflictBanner onReload={handleReloadOnConflict} />}
       {alert?.message
         && (
         <InlineNotification
@@ -356,7 +358,12 @@ const MoistureContent = () => {
               : null
           }
         </>
-        <SaveStatus status={saveStatus} onRetry={saveNow} onReload={handleReloadOnConflict} />
+        <SaveStatus
+          status={saveStatus}
+          onRetry={saveNow}
+          onReload={handleReloadOnConflict}
+          compactConflict
+        />
       </Row>
       <Row className="consep-moisture-content-activity-summary">
         <ActivitySummary
@@ -386,7 +393,7 @@ const MoistureContent = () => {
             config={fieldsConfig.startDate}
             value={activityRecord?.actualBeginDateTime}
             invalid={!isDateRangeValid}
-            disabled={isLocked}
+            disabled={isLocked || isConflict}
             onChange={(value) => updateActivityRecord({ actualBeginDateTime: value })}
           />
         </Column>
@@ -396,14 +403,14 @@ const MoistureContent = () => {
             config={fieldsConfig.endDate}
             value={activityRecord?.actualEndDateTime}
             invalid={!isDateRangeValid}
-            disabled={isLocked}
+            disabled={isLocked || isConflict}
             onChange={(value) => updateActivityRecord({ actualEndDateTime: value })}
           />
         </Column>
         <Column sm={2} md={2} lg={5} xlg={5}>
           <ComboBox
             className="category-combobox"
-            disabled={isLocked}
+            disabled={isLocked || isConflict}
             id="moisture-content-category"
             name="category"
             items={fieldsConfig.category.options as Array<string>}
@@ -430,7 +437,7 @@ const MoistureContent = () => {
             rows={2}
             maxCount={500}
             enableCounter
-            disabled={isLocked}
+            disabled={isLocked || isConflict}
             value={activityRecord?.riaComment || ''}
             onChange={(e: { target: { value: string } }) => {
               updateActivityRecord({

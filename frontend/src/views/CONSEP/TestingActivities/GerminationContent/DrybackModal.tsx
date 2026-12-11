@@ -10,6 +10,7 @@ import { getDryback, putDryback } from '../../../../api-service/consep/drybackAP
 import { DrybackScreenType } from '../../../../types/consep/DrybackType';
 import useAutosave from '../../../../hooks/useAutosave';
 import SaveStatus from '../../../../components/CONSEP/SaveStatus';
+import EditConflictBanner from '../../../../components/CONSEP/EditConflictBanner';
 import useActivityConflict from '../hooks/useActivityConflict';
 import isEditConflict from '../hooks/isEditConflict';
 import GermDatePicker from './GermDatePicker';
@@ -104,7 +105,7 @@ const DrybackEditor = ({
       labelText={label}
       inputMode="decimal"
       autoComplete="off"
-      readOnly={readOnly}
+      readOnly={readOnly || isConflict}
       value={form[field]}
       invalid={!!errors[field]}
       invalidText={errors[field]}
@@ -118,7 +119,8 @@ const DrybackEditor = ({
 
   return (
     <>
-      <SaveStatus status={status} onRetry={flush} onReload={onReload} />
+      {isConflict && <EditConflictBanner onReload={onReload} />}
+      <SaveStatus status={status} onRetry={flush} onReload={onReload} compactConflict />
       {saveError && status.state === 'failed' && (
         <InlineNotification lowContrast kind="error" title="Could not save" subtitle={saveError} />
       )}
@@ -128,7 +130,7 @@ const DrybackEditor = ({
             id="dryback-beginDate"
             label="Start date"
             size="md"
-            disabled={readOnly}
+            disabled={readOnly || isConflict}
             value={form.beginDate}
             error={errors.beginDate}
             onChange={(iso) => set('beginDate', iso)}
@@ -139,7 +141,7 @@ const DrybackEditor = ({
             id="dryback-endDate"
             label="End date"
             size="md"
-            disabled={readOnly}
+            disabled={readOnly || isConflict}
             value={form.endDate}
             error={errors.endDate}
             onChange={(iso) => set('endDate', iso)}
@@ -194,7 +196,7 @@ const DrybackEditor = ({
             rows={3}
             maxCount={2000}
             enableCounter
-            readOnly={readOnly}
+            readOnly={readOnly || isConflict}
             value={form.riaComment}
             onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => set('riaComment', e.target.value)}
           />
@@ -204,7 +206,7 @@ const DrybackEditor = ({
           <Button
             kind="tertiary"
             size="md"
-            disabled={readOnly || calc.drybackMoist === undefined}
+            disabled={readOnly || isConflict || calc.drybackMoist === undefined}
             onClick={() => set('drybackMoist', formatCalc(calc.drybackMoist, 1))}
           >
             Calculate
