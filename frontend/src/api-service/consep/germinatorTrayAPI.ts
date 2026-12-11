@@ -1,5 +1,6 @@
 import ApiConfig from '../ApiConfig';
 import api from '../api';
+import { activityVersionParameter } from './activityVersion';
 import { CreateGermTrayRequest } from '../../views/CONSEP/TestingActivities/TestSearch/ToolbarControls/CreateGermTray/definitions';
 import {
   GermTrayTestType,
@@ -50,11 +51,11 @@ export const getGerminatorTrayContents = (
 export const deleteTestFromTray = (
   germinatorTrayId: number,
   riaSkey: number,
-  activityUpdateTimestamp: string,
+  activityUpdateTimestamp: string | null,
   revisionCount: number
 ): Promise<void> => {
   const url = `${ApiConfig.germinatorTrays}/${germinatorTrayId}/tests/${riaSkey}`
-      + `?activityUpdateTimestamp=${encodeURIComponent(activityUpdateTimestamp)}`
+      + `?activityUpdateTimestamp=${activityVersionParameter(activityUpdateTimestamp)}`
       + `&revisionCount=${revisionCount}`;
 
   return api.delete(url).then(() => undefined);

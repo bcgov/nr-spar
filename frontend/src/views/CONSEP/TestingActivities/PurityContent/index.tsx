@@ -42,14 +42,14 @@ import ActivityResult from '../ActivityResult';
 import ActivityDateField from '../ActivityDateField';
 import ButtonGroup from '../ButtonGroup';
 import {
-  ImpurityDisplayType, ImpurityPayload,
-  RichImpurityType, SingleImpurityType
+  ImpurityDisplayType, ImpurityPayload, SingleImpurityType
 } from './definitions';
 import { impuritiesPerReplicate, purityReplicatesChecker } from './utils';
 import {
   fieldsConfig, actionModalOptions, COMPLETE, ACCEPT
 } from './constants';
 import useTestAutosave from '../hooks/useTestAutosave';
+import isEditConflict from '../hooks/isEditConflict';
 import SaveStatus from '../../../../components/CONSEP/SaveStatus';
 
 import './styles.scss';
@@ -77,7 +77,8 @@ const PurityContent = () => {
 
   const {
     activityRecord, updateActivityRecord, replicates, setReplicates, setReplicatesBlocked,
-    hydrate, saveNow, saveStatus, isDateRangeValid, clearConflict
+    hydrate, saveNow, saveStatus, isDateRangeValid, isConflict, requireReload,
+    runActivityMutation, clearConflict
   } = useTestAutosave('purityTest', riaKey, !isLocked);
 
   const testActivityQuery = useQuery({
@@ -92,14 +93,14 @@ const PurityContent = () => {
   });
 
   const updateImpuritiesMutation = useMutation({
-    mutationFn: (impurityPayload: ImpurityPayload[]) => patchImpurities(
-      riaKey || '',
-      impurityPayload
+    mutationFn: (impurityPayload: ImpurityPayload[]) => runActivityMutation(
+      (version) => patchImpurities(riaKey || '', impurityPayload, version)
     ),
     onSuccess: (updatedImpurities) => {
       setImpurities(impuritiesPerReplicate(updatedImpurities));
     },
     onError: (error: AxiosError) => {
+      if (isEditConflict(error)) return;
       setAlert({
         isSuccess: false,
         message: `Failed to update activity record: ${error.message}`
@@ -110,15 +111,14 @@ const PurityContent = () => {
   const deleteImpuritiesMutation = useMutation({
     mutationFn: (
       { replicateNumber, debrisRank }: { replicateNumber: string; debrisRank: string }
-    ) => deleteImpurity(
-      riaKey || '',
-      replicateNumber,
-      debrisRank
+    ) => runActivityMutation(
+      (version) => deleteImpurity(riaKey || '', replicateNumber, debrisRank, version)
     ),
-    onSuccess: (updatedImpurities: RichImpurityType[]) => {
+    onSuccess: (updatedImpurities) => {
       setImpurities(impuritiesPerReplicate(updatedImpurities));
     },
     onError: (error: AxiosError) => {
+      if (isEditConflict(error)) return;
       setAlert({
         isSuccess: false,
         message: `Failed to update activity record: ${error.message}`
@@ -340,6 +340,7 @@ const PurityContent = () => {
       kind: 'primary',
       size: 'lg',
       icon: Calculator,
+      disabled: isConflict,
       action: handleCalculateAverage
     },
     {
@@ -348,7 +349,7 @@ const PurityContent = () => {
       kind: 'tertiary',
       size: 'lg',
       icon: Checkmark,
-      disabled: isLocked,
+      disabled: isLocked || isConflict,
       action: handleCompleteTestModal
     },
     {
@@ -357,7 +358,7 @@ const PurityContent = () => {
       kind: 'tertiary',
       size: 'lg',
       icon: CheckmarkOutline,
-      disabled: isAccepted || !isCompleted,
+      disabled: isAccepted || !isCompleted || isConflict,
       action: handleAcceptTestModal
     },
     {
@@ -405,7 +406,7 @@ const PurityContent = () => {
               : ''
           }
           value={impurity.debrisCategory}
-          disabled={isLocked || isImpurityCodesPending || isImpurityCodesError}
+          disabled={isLocked || isConflict || isImpurityCodesPending || isImpurityCodesError}
           onChange={(e: ComboBoxEvent) => {
             const { selectedItem } = e;
             if (!selectedItem) {
@@ -436,7 +437,7 @@ const PurityContent = () => {
           )}
           renderIcon={TrashCan}
           iconDescription="Remove impurity"
-          disabled={isLocked}
+          disabled={isLocked || isConflict}
         />
       </Column>
     </Row>
@@ -524,6 +525,7 @@ const PurityContent = () => {
         }}
         onRequestSubmit={async () => {
           setModalOpen(false);
+          if (isConflict) return;
           if (modalType === COMPLETE) {
             const errors = purityReplicatesChecker(replicates);
 
@@ -582,12 +584,14 @@ const PurityContent = () => {
           replicateType="purityTest"
           replicatesData={replicates}
           riaKey={Number(riaKey)}
-          isEditable={!isLocked}
+          isEditable={!isLocked && !isConflict}
           initValidationErrors={validationErrors}
           updateReplicates={setReplicates}
           setAlert={handleAlert}
           tableBodyRef={tableBodyRef}
           onSaveBlockedChange={setReplicatesBlocked}
+          runActivityMutation={runActivityMutation}
+          requireReload={requireReload}
           hideActions
         />
       </Row>

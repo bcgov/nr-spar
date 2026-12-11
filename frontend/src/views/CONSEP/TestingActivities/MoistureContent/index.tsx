@@ -69,7 +69,8 @@ const MoistureContent = () => {
 
   const {
     activityRecord, updateActivityRecord, replicates, setReplicates, setReplicatesBlocked,
-    hydrate, saveNow, saveStatus, isDateRangeValid, clearConflict
+    hydrate, saveNow, saveStatus, isDateRangeValid, isConflict, requireReload,
+    runActivityMutation, clearConflict
   } = useTestAutosave('moistureTest', riaKey, !isLocked);
 
   // Reference to the table body for extracting MC Values
@@ -245,6 +246,7 @@ const MoistureContent = () => {
       kind: 'primary',
       size: 'lg',
       icon: Calculator,
+      disabled: isConflict,
       action: () => {
         if (tableBodyRef.current) {
           // Extract cell values from the table
@@ -274,7 +276,7 @@ const MoistureContent = () => {
       kind: 'tertiary',
       size: 'lg',
       icon: Checkmark,
-      disabled: isLocked,
+      disabled: isLocked || isConflict,
       action: async () => {
         const errors = mccReplicatesChecker(replicates);
         if (Object.keys(errors).length > 0) {
@@ -293,7 +295,7 @@ const MoistureContent = () => {
       kind: 'tertiary',
       size: 'lg',
       icon: CheckmarkOutline,
-      disabled: isAccepted || !isCompleted,
+      disabled: isAccepted || !isCompleted || isConflict,
       action: () => acceptTest.mutate()
     },
     {
@@ -367,12 +369,14 @@ const MoistureContent = () => {
           replicatesData={replicates}
           replicateType="moistureTest"
           riaKey={activityRiaKey}
-          isEditable={!isLocked}
+          isEditable={!isLocked && !isConflict}
           initValidationErrors={validationErrors}
           updateReplicates={setReplicates}
           setAlert={handleAlert}
           tableBodyRef={tableBodyRef}
           onSaveBlockedChange={setReplicatesBlocked}
+          runActivityMutation={runActivityMutation}
+          requireReload={requireReload}
         />
       </Row>
       <Row className="consep-moisture-content-form">

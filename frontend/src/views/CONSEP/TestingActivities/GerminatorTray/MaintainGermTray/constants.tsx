@@ -179,7 +179,7 @@ export const getGermTrayTestsColumns = (
         kind="ghost"
         size="sm"
         aria-label="Remove from tray"
-        disabled={row.original.riaSkey == null || row.original.updateTimestamp == null}
+        disabled={row.original.riaSkey == null || row.original.updateTimestamp === undefined}
         onClick={() => onDeleteRow?.(row.original)}
       >
         <TrashCan size={15} />

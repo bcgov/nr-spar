@@ -198,7 +198,7 @@ const MaintainGermTrayPage = () => {
 
   const deleteFromTrayMutation = useMutation({
     mutationFn: async (row: GermTrayTestType) => {
-      if (row.riaSkey == null || row.updateTimestamp == null) {
+      if (row.riaSkey == null || row.updateTimestamp === undefined) {
         throw new Error('Cannot delete: missing test data');
       }
       // Removing the last test deletes the tray, locked on its revision: save a germinator id
@@ -259,7 +259,7 @@ const MaintainGermTrayPage = () => {
       });
 
       const deleteContents: GermTrayDeleteContentType[] = contents.map((content) => {
-        if (content.riaSkey == null || content.updateTimestamp == null) {
+        if (content.riaSkey == null || content.updateTimestamp === undefined) {
           throw new Error('Cannot delete: missing test data');
         }
         return {

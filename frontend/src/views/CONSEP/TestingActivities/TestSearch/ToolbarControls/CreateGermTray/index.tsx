@@ -47,10 +47,15 @@ const CreateGermTray = (
   };
 
   const handleSubmit = () => {
+    if (selectedRows.some((row) => row.activityUpdateTimestamp === undefined)) {
+      setAlert({ status: 'error', message: 'Activity version is missing. Refresh the search results and try again.' });
+      return;
+    }
     const requestPayload: CreateGermTrayRequest[] = selectedRows.map((row) => ({
       activityTypeCd: row.activityTypeCd,
       riaSkey: row.riaSkey,
-      actualBeginDtTm: row.actualBeginDtTm
+      actualBeginDtTm: row.actualBeginDtTm,
+      activityUpdateTimestamp: row.activityUpdateTimestamp
     }));
     createGerminatorTrayMutation.mutate(requestPayload);
   };
