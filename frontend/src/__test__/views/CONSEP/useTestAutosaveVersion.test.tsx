@@ -101,6 +101,7 @@ describe('useTestAutosave activity versions', () => {
     let edit: Promise<unknown>;
     act(() => { edit = result.current.runActivityMutation(mutation); });
     await waitFor(() => expect(mutation).toHaveBeenCalledTimes(1));
+    expect(result.current.isActivityMutationRunning).toBe(true);
     await act(async () => { expect(await result.current.saveNow()).toBe(false); });
     act(() => result.current.updateActivityRecord({ riaComment: 'changed during delete' }));
     await act(async () => { expect(await result.current.saveNow()).toBe(false); });
@@ -110,6 +111,7 @@ describe('useTestAutosave activity versions', () => {
       finishMutation(response([], '2025-01-01T10:02:00.222222'));
       await edit;
     });
+    expect(result.current.isActivityMutationRunning).toBe(false);
     await act(async () => { await result.current.saveNow(); });
     expect(autosave.mock.calls[0][0].payload.activity).toMatchObject({
       riaComment: 'changed during delete',
