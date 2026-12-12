@@ -127,4 +127,30 @@ describe('useTestAutosave activity versions', () => {
     });
     expect(result.current.isConflict).toBe(true);
   });
+
+  it('does not run a child mutation if an in-flight autosave conflicts after edits are reverted', async () => {
+    let rejectSave: (error: unknown) => void = () => {};
+    autosave.mockImplementationOnce(() => new Promise((_, reject) => {
+      rejectSave = reject;
+    }));
+    const { result } = renderAutosave();
+    const mutation = vi.fn().mockResolvedValue(response([], '2025-01-01T10:02:00.222222'));
+
+    act(() => result.current.updateActivityRecord({ riaComment: 'unsaved edit' }));
+    let save: Promise<boolean>;
+    act(() => { save = result.current.saveNow(); });
+    await waitFor(() => expect(autosave).toHaveBeenCalledTimes(1));
+
+    let edit: Promise<unknown>;
+    act(() => { edit = result.current.runActivityMutation(mutation); });
+    act(() => result.current.updateActivityRecord({ riaComment: '' }));
+    await act(async () => {
+      rejectSave({ response: { status: 409, data: { code: 'EDIT_CONFLICT' } } });
+      await expect(save).resolves.toBe(false);
+      await expect(edit).rejects.toThrow(/conflict/i);
+    });
+
+    expect(result.current.isConflict).toBe(true);
+    expect(mutation).not.toHaveBeenCalled();
+  });
 });
