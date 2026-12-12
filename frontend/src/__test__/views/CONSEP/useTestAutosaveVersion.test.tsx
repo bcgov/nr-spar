@@ -2,7 +2,9 @@ import React from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AxiosHeaders, AxiosResponse } from 'axios';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach, beforeEach, describe, expect, it, vi
+} from 'vitest';
 import useTestAutosave from '../../../views/CONSEP/TestingActivities/hooks/useTestAutosave';
 
 const autosave = vi.fn();
@@ -35,6 +37,10 @@ const renderAutosave = (version: string | null = '2025-01-01T10:00:00.123456') =
 describe('useTestAutosave activity versions', () => {
   beforeEach(() => {
     autosave.mockReset();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('waits for autosave before a mutation and uses its returned version on the next save', async () => {
@@ -117,6 +123,76 @@ describe('useTestAutosave activity versions', () => {
       riaComment: 'changed during delete',
       updateTimestamp: '2025-01-01T10:02:00.222222'
     });
+  });
+
+  it('serializes a debounced edit made during the flush before a child mutation', async () => {
+    vi.useFakeTimers();
+    let finishFirstSave: (value: AxiosResponse) => void = () => {};
+    let finishSecondSave: (value: AxiosResponse) => void = () => {};
+    let finishThirdSave: (value: AxiosResponse) => void = () => {};
+    let finishMutation: (value: AxiosResponse) => void = () => {};
+    autosave
+      .mockImplementationOnce(() => new Promise((resolve) => { finishFirstSave = resolve; }))
+      .mockImplementationOnce(() => new Promise((resolve) => { finishSecondSave = resolve; }))
+      .mockImplementationOnce(() => new Promise((resolve) => { finishThirdSave = resolve; }));
+    const { result } = renderAutosave();
+    const mutation = vi.fn(() => new Promise<AxiosResponse>((resolve) => {
+      finishMutation = resolve;
+    }));
+
+    act(() => result.current.updateActivityRecord({ riaComment: 'first edit' }));
+    let edit: Promise<unknown>;
+    act(() => { edit = result.current.runActivityMutation(mutation); });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(autosave).toHaveBeenCalledTimes(1);
+    expect(autosave.mock.calls[0][0].payload.activity.updateTimestamp)
+      .toBe('2025-01-01T10:00:00.123456');
+
+    act(() => result.current.updateActivityRecord({ riaComment: 'edit during flush' }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(800); });
+    finishFirstSave(response({ updateTimestamp: '2025-01-01T10:01:00.111111' }));
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(autosave).toHaveBeenCalledTimes(2);
+    expect(autosave.mock.calls[1][0].payload.activity).toMatchObject({
+      riaComment: 'edit during flush',
+      updateTimestamp: '2025-01-01T10:01:00.111111'
+    });
+    expect(mutation).not.toHaveBeenCalled();
+
+    finishSecondSave(response({ updateTimestamp: '2025-01-01T10:02:00.222222' }));
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(mutation).toHaveBeenCalledWith('2025-01-01T10:02:00.222222');
+
+    act(() => result.current.updateActivityRecord({ riaComment: 'edit during child mutation' }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(800); });
+    expect(autosave).toHaveBeenCalledTimes(2);
+
+    finishMutation(response([], '2025-01-01T10:03:00.333333'));
+    await act(async () => {
+      await edit;
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(autosave).toHaveBeenCalledTimes(3);
+    expect(autosave.mock.calls[2][0].payload.activity).toMatchObject({
+      riaComment: 'edit during child mutation',
+      updateTimestamp: '2025-01-01T10:03:00.333333'
+    });
+
+    finishThirdSave(response({ updateTimestamp: '2025-01-01T10:04:00.444444' }));
+    await act(async () => { await result.current.saveNow(); });
   });
 
   it('enters conflict when a child mutation returns 409', async () => {
