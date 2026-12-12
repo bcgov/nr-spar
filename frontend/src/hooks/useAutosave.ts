@@ -119,6 +119,7 @@ function useAutosave<T, R = unknown>({
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const maxWaitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const queueRef = useRef<Promise<void>>(Promise.resolve());
+  const pendingQueueCountRef = useRef(0);
 
   const hasFailedOn = (value: T) => (
     failedRef.current !== null && isEqualRef.current(value, failedRef.current)
@@ -137,57 +138,76 @@ function useAutosave<T, R = unknown>({
 
   const [status, setStatus] = useState<AutosaveStatus>({ state: 'idle' });
 
-  const enqueue = <R,>(operation: () => Promise<R>): Promise<R> => {
-    const queued = queueRef.current.then(operation, operation);
-    queueRef.current = queued.then(() => undefined, () => undefined);
+  const enqueue = <U>(operation: () => Promise<U>): Promise<U> => {
+    const run = () => {
+      try {
+        return Promise.resolve(operation());
+      } catch (error) {
+        return Promise.reject(error);
+      }
+    };
+    const runImmediately = pendingQueueCountRef.current === 0;
+    pendingQueueCountRef.current += 1;
+    const queued = runImmediately ? run() : queueRef.current.then(run, run);
+    queueRef.current = queued.then(
+      () => { pendingQueueCountRef.current -= 1; },
+      () => { pendingQueueCountRef.current -= 1; }
+    );
     return queued;
   };
 
-  // Resolves true once the latest data is saved (or nothing needed saving), false if
-  // saving is gated off or any save fails.
+  const saveOnce = async (): Promise<{ saved: true; snapshot: T } | { saved: false }> => {
+    clearTimers();
+    const { current } = dataRef;
+    const previous = savedRef.current;
+    if (isEqualRef.current(current, previous)) {
+      return { saved: true, snapshot: current };
+    }
+    if (!enabledRef.current || !isSavableNow(current) || isSignedInRef.current?.() === false) {
+      return { saved: false };
+    }
+    setStatus((prev) => ({ ...prev, state: 'saving' }));
+    try {
+      const result = await onSaveRef.current(current, previous);
+      savedRef.current = onSavedRef.current ? onSavedRef.current(result, current) : current;
+      failedRef.current = null;
+      setStatus({ state: 'saved', savedAt: new Date() });
+      return { saved: true, snapshot: current };
+    } catch {
+      // Keep the previous saved snapshot (or what the caller says did save) so the
+      // next edit still carries this data, but remember the failure so it is not
+      // retried unchanged.
+      const partlySaved = onSaveFailedRef.current?.(current, previous);
+      if (partlySaved !== undefined) {
+        savedRef.current = partlySaved;
+      }
+      failedRef.current = current;
+      setStatus((prev) => ({ ...prev, state: 'failed' }));
+      return { saved: false };
+    }
+  };
+
+  // Resolves true once every edit made before or during this drain is saved.
   const drainSaves = async (): Promise<boolean> => {
     clearTimers();
     while (true) {
-      const current = dataRef.current;
-      const previous = savedRef.current;
-      if (isEqualRef.current(current, previous)) {
+      // eslint-disable-next-line no-await-in-loop
+      const attempt = await saveOnce();
+      if (!attempt.saved) {
+        return false;
+      }
+      if (isEqualRef.current(dataRef.current, attempt.snapshot)) {
         return true;
-      }
-      if (!enabledRef.current || !isSavableNow(current) || isSignedInRef.current?.() === false) {
-        return false;
-      }
-      setStatus((prev) => ({ ...prev, state: 'saving' }));
-      try {
-        // A follow-up save must wait for the preceding version to be written back.
-        // eslint-disable-next-line no-await-in-loop
-        const result = await onSaveRef.current(current, previous);
-        savedRef.current = onSavedRef.current ? onSavedRef.current(result, current) : current;
-        failedRef.current = null;
-        setStatus({ state: 'saved', savedAt: new Date() });
-        if (isEqualRef.current(dataRef.current, current)) {
-          return true;
-        }
-      } catch {
-        // Keep the previous saved snapshot (or what the caller says did save) so the
-        // next edit still carries this data, but remember the failure so it is not
-        // retried unchanged.
-        const partlySaved = onSaveFailedRef.current?.(current, previous);
-        if (partlySaved !== undefined) {
-          savedRef.current = partlySaved;
-        }
-        failedRef.current = current;
-        setStatus((prev) => ({ ...prev, state: 'failed' }));
-        return false;
       }
     }
   };
 
   // All autosave triggers share one queue with exclusive caller operations. A caller can
   // drain edits and run its mutation without a timer starting another save in between.
-  const save = (): Promise<boolean> => enqueue(drainSaves);
-  const flushAndRunExclusive = <R,>(
-    operation: () => Promise<R>
-  ): Promise<{ saved: true; result: R } | { saved: false }> => enqueue(async () => {
+  const save = (): Promise<boolean> => enqueue(async () => (await saveOnce()).saved);
+  const flushAndRunExclusive = <U>(
+    operation: () => Promise<U>
+  ): Promise<{ saved: true; result: U } | { saved: false }> => enqueue(async () => {
     clearTimers();
     if (!await drainSaves()) {
       return { saved: false };
