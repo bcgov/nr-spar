@@ -3,11 +3,13 @@ package ca.bc.gov.oracleapi.service.consep;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ca.bc.gov.oracleapi.dto.consep.GerminatorTrayCreateDto;
 import ca.bc.gov.oracleapi.dto.consep.GerminatorTrayDeleteContentDto;
 import ca.bc.gov.oracleapi.entity.consep.ActivityEntity;
 import ca.bc.gov.oracleapi.entity.consep.GerminatorTrayEntity;
 import ca.bc.gov.oracleapi.entity.consep.TestResultEntity;
 import ca.bc.gov.oracleapi.exception.EditConflictException;
+import ca.bc.gov.oracleapi.mapper.GermCountMapperImpl;
 import ca.bc.gov.oracleapi.repository.consep.ActivityRepository;
 import ca.bc.gov.oracleapi.repository.consep.GerminatorTrayRepository;
 import ca.bc.gov.oracleapi.repository.consep.TestResultRepository;
@@ -24,7 +26,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Verifies that a conflict while deleting a multi-test tray rolls back earlier updates. */
+/** Verifies that multi-record tray operations roll back earlier writes on a conflict. */
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @TestPropertySource(properties = {
@@ -34,7 +36,12 @@ import org.springframework.transaction.annotation.Transactional;
     "spring.sql.init.mode=always",
     "spring.sql.init.schema-locations=classpath:schema-consep-only.sql"
 })
-@Import(GerminatorTrayService.class)
+@Import({
+    GerminatorTrayService.class,
+    TestResultService.class,
+    ActivityService.class,
+    GermCountMapperImpl.class
+})
 class GerminatorTrayRollbackIntegrationTest {
 
   private static final LocalDateTime FIRST_TIMESTAMP =
@@ -44,6 +51,9 @@ class GerminatorTrayRollbackIntegrationTest {
 
   @Autowired
   private GerminatorTrayService germinatorTrayService;
+
+  @Autowired
+  private TestResultService testResultService;
 
   @Autowired
   private ActivityRepository activityRepository;
@@ -84,6 +94,32 @@ class GerminatorTrayRollbackIntegrationTest {
         SECOND_TIMESTAMP);
   }
 
+  @Test
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  void assignGerminatorTrays_conflictOnLaterActivity_rollsBackEarlierTimestampTouch() {
+    ActivityEntity firstActivity = createActivity(FIRST_TIMESTAMP);
+    ActivityEntity secondActivity = createActivity(SECOND_TIMESTAMP);
+    assertThat(firstActivity.getRiaKey()).isLessThan(secondActivity.getRiaKey());
+    createUnassignedTestResult(firstActivity, FIRST_TIMESTAMP);
+    createUnassignedTestResult(secondActivity, SECOND_TIMESTAMP);
+    long trayCountBefore = germinatorTrayRepository.count();
+
+    List<GerminatorTrayCreateDto> requests = List.of(
+        new GerminatorTrayCreateDto(
+            "G10", secondActivity.getRiaKey(), null, SECOND_TIMESTAMP.minusSeconds(1)),
+        new GerminatorTrayCreateDto("G10", firstActivity.getRiaKey(), null, FIRST_TIMESTAMP));
+
+    assertThatThrownBy(() -> testResultService.assignGerminatorTrays(requests))
+        .isInstanceOfSatisfying(EditConflictException.class, exception ->
+            assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+
+    assertActivityUnchanged(firstActivity.getRiaKey(), FIRST_TIMESTAMP);
+    assertActivityUnchanged(secondActivity.getRiaKey(), SECOND_TIMESTAMP);
+    assertTestResultUnassignedAndUnchanged(firstActivity.getRiaKey(), FIRST_TIMESTAMP);
+    assertTestResultUnassignedAndUnchanged(secondActivity.getRiaKey(), SECOND_TIMESTAMP);
+    assertThat(germinatorTrayRepository.count()).isEqualTo(trayCountBefore);
+  }
+
   private ActivityEntity createActivity(LocalDateTime updateTimestamp) {
     ActivityEntity activity = new ActivityEntity();
     activity.setActivityTypeCode("G10");
@@ -111,6 +147,17 @@ class GerminatorTrayRollbackIntegrationTest {
     testResultRepository.saveAndFlush(testResult);
   }
 
+  private void createUnassignedTestResult(
+      ActivityEntity activity,
+      LocalDateTime updateTimestamp
+  ) {
+    TestResultEntity testResult = new TestResultEntity();
+    testResult.setRiaKey(activity.getRiaKey());
+    testResult.setActivityType(activity.getActivityTypeCode());
+    testResult.setUpdateTimestamp(updateTimestamp);
+    testResultRepository.saveAndFlush(testResult);
+  }
+
   private void assertActivityUnchanged(
       BigDecimal riaKey,
       LocalDateTime expectedTimestamp
@@ -126,6 +173,15 @@ class GerminatorTrayRollbackIntegrationTest {
   ) {
     TestResultEntity testResult = testResultRepository.findById(riaKey).orElseThrow();
     assertThat(testResult.getGerminatorTrayId()).isEqualTo(expectedTrayId);
+    assertThat(testResult.getUpdateTimestamp()).isEqualTo(expectedTimestamp);
+  }
+
+  private void assertTestResultUnassignedAndUnchanged(
+      BigDecimal riaKey,
+      LocalDateTime expectedTimestamp
+  ) {
+    TestResultEntity testResult = testResultRepository.findById(riaKey).orElseThrow();
+    assertThat(testResult.getGerminatorTrayId()).isNull();
     assertThat(testResult.getUpdateTimestamp()).isEqualTo(expectedTimestamp);
   }
 }
