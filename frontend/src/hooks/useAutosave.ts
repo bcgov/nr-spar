@@ -164,6 +164,9 @@ function useAutosave<T, R = unknown>({
         savedRef.current = onSavedRef.current ? onSavedRef.current(result, current) : current;
         failedRef.current = null;
         setStatus({ state: 'saved', savedAt: new Date() });
+        if (isEqualRef.current(dataRef.current, current)) {
+          return true;
+        }
       } catch {
         // Keep the previous saved snapshot (or what the caller says did save) so the
         // next edit still carries this data, but remember the failure so it is not
