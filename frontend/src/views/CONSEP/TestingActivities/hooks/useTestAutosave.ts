@@ -44,8 +44,6 @@ const useTestAutosave = (
   const versionRef = useRef<ActivityVersion | undefined>(undefined);
   const mutationRunningRef = useRef(false);
   const [isActivityMutationRunning, setIsActivityMutationRunning] = useState(false);
-  const mutationBlocksSaveRef = useRef(false);
-  const [mutationBlocksSave, setMutationBlocksSave] = useState(false);
 
   const recordConflict = () => {
     conflictRef.current = true;
@@ -83,7 +81,9 @@ const useTestAutosave = (
     [activityRecord, replicates]
   );
 
-  const { markSaved, flush, status } = useAutosave<Snapshot, AxiosResponse>({
+  const {
+    markSaved, flush, flushAndRunExclusive, status
+  } = useAutosave<Snapshot, AxiosResponse>({
     data,
     onSave: (snapshot) => {
       if (versionRef.current === undefined) {
@@ -108,10 +108,9 @@ const useTestAutosave = (
     enabled: !!activityRecord
       && isEditable
       && !isReplicatesBlocked
-      && !mutationBlocksSave
       && isDateRangeValid,
     conflict: isConflict,
-    isSavable: () => !mutationBlocksSaveRef.current && !conflictRef.current,
+    isSavable: () => !conflictRef.current,
     isEqual: snapshotsEqual
   });
 
@@ -144,39 +143,45 @@ const useTestAutosave = (
     mutationRunningRef.current = true;
     setIsActivityMutationRunning(true);
     try {
-      if (!await flush()) {
+      const result = await flushAndRunExclusive(async () => {
+        if (conflictRef.current) {
+          throw new Error('An edit conflict was detected. Reload before continuing.');
+        }
+        if (versionRef.current === undefined) {
+          throw new Error('The activity version is missing. Reload before editing.');
+        }
+        try {
+          const response = await mutation(versionRef.current);
+          let version: string;
+          try {
+            version = readActivityVersion(response);
+          } catch (error) {
+            versionRef.current = undefined;
+            recordConflict();
+            throw error;
+          }
+          versionRef.current = version;
+          setActivityRecord((prev) => ({ ...prev, updateTimestamp: version }));
+          return response.data;
+        } catch (error) {
+          if (isEditConflict(error)) {
+            recordConflict();
+          }
+          throw error;
+        }
+      });
+      if (!result.saved) {
         throw new Error('Pending edits could not be saved. Resolve them before continuing.');
       }
-      if (conflictRef.current) {
-        throw new Error('An edit conflict was detected. Reload before continuing.');
-      }
-      if (versionRef.current === undefined) {
-        throw new Error('The activity version is missing. Reload before editing.');
-      }
-      mutationBlocksSaveRef.current = true;
-      setMutationBlocksSave(true);
-      const response = await mutation(versionRef.current);
-      let version: string;
-      try {
-        version = readActivityVersion(response);
-      } catch (error) {
-        versionRef.current = undefined;
-        recordConflict();
-        throw error;
-      }
-      versionRef.current = version;
-      setActivityRecord((prev) => ({ ...prev, updateTimestamp: version }));
-      return response.data;
+      return result.result;
     } catch (error) {
       if (isEditConflict(error)) {
         recordConflict();
       }
       throw error;
     } finally {
-      mutationBlocksSaveRef.current = false;
       mutationRunningRef.current = false;
       setIsActivityMutationRunning(false);
-      setMutationBlocksSave(false);
     }
   };
 
