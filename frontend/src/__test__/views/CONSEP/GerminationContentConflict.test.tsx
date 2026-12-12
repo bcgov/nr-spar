@@ -135,7 +135,7 @@ describe('GerminationContent optimistic-lock conflict', () => {
       { timeout: 5000 }
     );
 
-    fireEvent.click(screen.getByText('Reload'));
+    fireEvent.click(screen.getByRole('button', { name: 'Reload form' }));
 
     // The refetched header (testCompleteInd:1) must reapply and disable inputs.
     await waitFor(() => expect(screen.getByTestId('germ-date-trigger-1')).toBeDisabled());

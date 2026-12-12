@@ -7,8 +7,12 @@ import { useMutation } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
 
 import GenericTable from '../../../../components/GenericTable';
-import { ReplicateType, TestingTypes } from '../../../../types/consep/TestingActivityType';
+import {
+  ReplicateType, TestingActivityType, TestingTypes
+} from '../../../../types/consep/TestingActivityType';
 import testingActivitiesAPI from '../../../../api-service/consep/testingActivitiesAPI';
+import isEditConflict from '../hooks/isEditConflict';
+import { RunActivityMutation } from '../hooks/useTestAutosave';
 import { getMccColumns, getPurityColumns, TABLE_TITLE } from './constants';
 
 import './styles.scss';
@@ -22,9 +26,10 @@ type ActivityResultProp = {
   hideActions?: boolean,
   setAlert: (isSuccess: boolean, message: string) => void
   updateReplicates: (replicatesList: ReplicateType[]) => void
-  // The page auto saves the replicates. It must hold off while a cell is invalid, and
-  // while a delete is in flight (a queued save would re-create the deleted row).
+  // Invalid replicate cells block the page's autosave.
   onSaveBlockedChange: (isBlocked: boolean) => void
+  runActivityMutation: RunActivityMutation
+  requireReload: () => void
   tableBodyRef: React.RefObject<HTMLTableSectionElement | null>
 }
 
@@ -32,7 +37,9 @@ const useReplicates = (
   riaKey: number,
   replicateType: TestingTypes,
   updateReplicates: (replicatesList: ReplicateType[]) => void,
-  setAlert: (isSuccess: boolean, message: string) => void
+  setAlert: (isSuccess: boolean, message: string) => void,
+  runActivityMutation: RunActivityMutation,
+  requireReload: () => void
 ) => {
   const [replicatesList, setReplicatesList] = useState<ReplicateType[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -40,19 +47,32 @@ const useReplicates = (
   const [showDeleteNotification, setShowDeleteNotification] = useState(false);
 
   const deleteReplicateMutation = useMutation({
-    mutationFn: (replicateNumber: number) => testingActivitiesAPI(
-      replicateType,
-      'deleteSingleReplicate',
-      { riaKey, replicateNumber }
+    mutationFn: (replicateNumber: number) => runActivityMutation<TestingActivityType | number | null>(
+      (version) => testingActivitiesAPI(
+        replicateType,
+        'deleteSingleReplicate',
+        { riaKey, replicateNumber, version }
+      )
     ),
-    onSuccess: (data) => {
+    onSuccess: (data, replicateNumber) => {
+      if ((replicateType === 'moistureTest'
+        && (typeof data !== 'object' || data === null || !Array.isArray(data.replicatesList)))
+        || (replicateType === 'purityTest' && typeof data !== 'number')) {
+        requireReload();
+        setAlert(false, 'The updated replicates were not returned. Reload before editing again.');
+        return;
+      }
       setAlert(true, 'Replicate deleted successfully');
-      const updatedList = data.data.replicatesList;
+      const updatedList = typeof data === 'object' && data !== null
+        ? data.replicatesList
+        : replicatesList.filter((row) => row.replicateNumber !== replicateNumber);
       setReplicatesList(updatedList);
       updateReplicates(updatedList);
     },
     onError: (error) => {
-      setAlert(false, `Failed to delete replicate: ${(error as AxiosError).message}`);
+      if (!isEditConflict(error)) {
+        setAlert(false, `Failed to delete replicate: ${(error as AxiosError).message}`);
+      }
     }
   });
 
@@ -77,7 +97,8 @@ const useReplicates = (
 
 const ActivityResult = ({
   replicatesData, replicateType, riaKey, initValidationErrors,
-  isEditable, hideActions = false, updateReplicates, setAlert, tableBodyRef, onSaveBlockedChange
+  isEditable, hideActions = false, updateReplicates, setAlert, tableBodyRef, onSaveBlockedChange,
+  runActivityMutation, requireReload
 }: ActivityResultProp) => {
   const {
     replicatesList,
@@ -89,16 +110,18 @@ const ActivityResult = ({
     setShowDeleteNotification,
     deleteReplicateMutation,
     syncWithInitialData
-  } = useReplicates(riaKey, replicateType, updateReplicates, setAlert);
+  } = useReplicates(riaKey, replicateType, updateReplicates, setAlert, runActivityMutation, requireReload);
 
   const replicatesListRef = useRef(replicatesList);
   replicatesListRef.current = replicatesList;
 
   const deleteReplicatesMutation = useMutation({
-    mutationFn: (replicateNumbers: number[]) => testingActivitiesAPI(
-      replicateType,
-      'deleteMultipleReplicates',
-      { riaKey, replicateNumbers }
+    mutationFn: (replicateNumbers: number[]) => runActivityMutation(
+      (version) => testingActivitiesAPI(
+        replicateType,
+        'deleteMultipleReplicates',
+        { riaKey, replicateNumbers, version }
+      )
     ),
     onSuccess: () => {
       setAlert(true, 'Replicates deleted successfully');
@@ -106,13 +129,16 @@ const ActivityResult = ({
       updateReplicates([]);
     },
     onError: (error) => {
-      setAlert(false, `Failed to delete replicates: ${(error as AxiosError).message}`);
+      if (!isEditConflict(error)) {
+        setAlert(false, `Failed to delete replicates: ${(error as AxiosError).message}`);
+      }
     }
   });
 
-  const isSaveBlocked = deleteReplicateMutation.isPending
-    || deleteReplicatesMutation.isPending
-    || Object.values(validationErrors).some(Boolean);
+  const isSaveBlocked = Object.values(validationErrors).some(Boolean);
+  const canEdit = isEditable
+    && !deleteReplicateMutation.isPending
+    && !deleteReplicatesMutation.isPending;
   useEffect(() => {
     onSaveBlockedChange(isSaveBlocked);
   }, [isSaveBlocked]);
@@ -219,7 +245,7 @@ const ActivityResult = ({
     switch (replicateType) {
       case 'moistureTest':
         return getMccColumns(
-          !isEditable,
+          !canEdit,
           (num) => deleteRow(num),
           updateRow,
           Object.keys(validationErrors).length > 0 ? validationErrors : initValidationErrors,
@@ -227,7 +253,7 @@ const ActivityResult = ({
         );
       case 'purityTest':
         return getPurityColumns(
-          !isEditable,
+          !canEdit,
           hideActions,
           (num) => deleteRow(num),
           updateRow,
@@ -265,11 +291,11 @@ const ActivityResult = ({
           }) => (
             <button
               key={label}
-              className={isEditable ? 'action-item' : 'action-item-disabled'}
+              className={canEdit ? 'action-item' : 'action-item-disabled'}
               onClick={action}
               type="button"
               aria-label={label}
-              disabled={!isEditable}
+              disabled={!canEdit}
               style={{ display: invisible ? 'none' : 'inline-flex' }}
             >
               {label}
@@ -283,7 +309,7 @@ const ActivityResult = ({
           columns={getTableColumns()}
           data={createReplicateList(replicatesList)}
           isLoading={isLoading}
-          enableEditing={isEditable}
+          enableEditing={canEdit}
           isCompacted
           enableSorting
           tableBodyRef={tableBodyRef}

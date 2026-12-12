@@ -26,6 +26,7 @@ type TestListTableProp = {
   isLoading?: boolean;
   onPageChange?: (pageIndex: number, pageSize: number) => void;
   onSortingChange?: (sorting: { id: string; desc: boolean }[]) => void;
+  onConflictReload: () => Promise<void>;
 };
 
 const TestListTable = ({
@@ -36,6 +37,7 @@ const TestListTable = ({
   onPageChange,
   onExportData,
   onSortingChange,
+  onConflictReload,
   sorting
 }: TestListTableProp) => {
   const tableBodyRef = useRef<HTMLTableSectionElement>(null);
@@ -194,6 +196,7 @@ const TestListTable = ({
           <CreateGermTray
             selectedRows={selectedRows}
             onClose={() => setShowCreateGermTray(false)}
+            onConflictReload={onConflictReload}
           />
         )}
       </Modal>

@@ -54,6 +54,13 @@ export type UseAutosaveResult<T> = {
   status: AutosaveStatus;
   /** Saves now; resolves true once the latest data is saved (see `save`). */
   flush: () => Promise<boolean>;
+  /**
+   * Drains pending saves and runs an operation in the same queue, preventing a
+   * scheduled save from racing the operation or using its pre-operation version.
+   */
+  flushAndRunExclusive: <R>(
+    operation: () => Promise<R>
+  ) => Promise<{ saved: true; result: R } | { saved: false }>;
   cancel: () => void;
   markSaved: (value: T) => void;
 };
@@ -111,6 +118,8 @@ function useAutosave<T, R = unknown>({
   const failedRef = useRef<T | null>(null);
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const maxWaitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const queueRef = useRef<Promise<void>>(Promise.resolve());
+  const pendingQueueCountRef = useRef(0);
 
   const hasFailedOn = (value: T) => (
     failedRef.current !== null && isEqualRef.current(value, failedRef.current)
@@ -127,54 +136,84 @@ function useAutosave<T, R = unknown>({
     }
   };
 
-  // The save in flight, if any. Saves run one at a time: a later one (debounced, flushed
-  // on unmount, or explicit) waits for it, then sends the newest data against the
-  // snapshot it left behind, so callers need not gate on their own pending flag.
-  const inFlightRef = useRef<Promise<boolean> | null>(null);
   const [status, setStatus] = useState<AutosaveStatus>({ state: 'idle' });
 
-  // Resolves true once the latest data is saved (or nothing needed saving), false if
-  // saving is gated off or the save failed.
-  const save = async (): Promise<boolean> => {
+  const enqueue = <U>(operation: () => Promise<U>): Promise<U> => {
+    const run = () => {
+      try {
+        return Promise.resolve(operation());
+      } catch (error) {
+        return Promise.reject(error);
+      }
+    };
+    const runImmediately = pendingQueueCountRef.current === 0;
+    pendingQueueCountRef.current += 1;
+    const queued = runImmediately ? run() : queueRef.current.then(run, run);
+    queueRef.current = queued.then(
+      () => { pendingQueueCountRef.current -= 1; },
+      () => { pendingQueueCountRef.current -= 1; }
+    );
+    return queued;
+  };
+
+  const saveOnce = async (): Promise<{ saved: true; snapshot: T } | { saved: false }> => {
     clearTimers();
-    while (inFlightRef.current) {
-      // eslint-disable-next-line no-await-in-loop
-      await inFlightRef.current;
-    }
     const { current } = dataRef;
     const previous = savedRef.current;
     if (isEqualRef.current(current, previous)) {
-      return true;
+      return { saved: true, snapshot: current };
     }
     if (!enabledRef.current || !isSavableNow(current) || isSignedInRef.current?.() === false) {
-      return false;
+      return { saved: false };
     }
-    const attempt = (async () => {
-      setStatus((prev) => ({ ...prev, state: 'saving' }));
-      try {
-        const result = await onSaveRef.current(current, previous);
-        savedRef.current = onSavedRef.current ? onSavedRef.current(result, current) : current;
-        failedRef.current = null;
-        setStatus({ state: 'saved', savedAt: new Date() });
-        return true;
-      } catch {
-        // Keep the previous saved snapshot (or what the caller says did save) so the
-        // next edit still carries this data, but remember the failure so it is not
-        // retried unchanged.
-        const partlySaved = onSaveFailedRef.current?.(current, previous);
-        if (partlySaved !== undefined) {
-          savedRef.current = partlySaved;
-        }
-        failedRef.current = current;
-        setStatus((prev) => ({ ...prev, state: 'failed' }));
-        return false;
-      } finally {
-        inFlightRef.current = null;
+    setStatus((prev) => ({ ...prev, state: 'saving' }));
+    try {
+      const result = await onSaveRef.current(current, previous);
+      savedRef.current = onSavedRef.current ? onSavedRef.current(result, current) : current;
+      failedRef.current = null;
+      setStatus({ state: 'saved', savedAt: new Date() });
+      return { saved: true, snapshot: current };
+    } catch {
+      // Keep the previous saved snapshot (or what the caller says did save) so the
+      // next edit still carries this data, but remember the failure so it is not
+      // retried unchanged.
+      const partlySaved = onSaveFailedRef.current?.(current, previous);
+      if (partlySaved !== undefined) {
+        savedRef.current = partlySaved;
       }
-    })();
-    inFlightRef.current = attempt;
-    return attempt;
+      failedRef.current = current;
+      setStatus((prev) => ({ ...prev, state: 'failed' }));
+      return { saved: false };
+    }
   };
+
+  // Resolves true once every edit made before or during this drain is saved.
+  const drainSaves = async (): Promise<boolean> => {
+    clearTimers();
+    while (true) {
+      // eslint-disable-next-line no-await-in-loop
+      const attempt = await saveOnce();
+      if (!attempt.saved) {
+        return false;
+      }
+      if (isEqualRef.current(dataRef.current, attempt.snapshot)) {
+        return true;
+      }
+    }
+  };
+
+  // All autosave triggers share one queue with exclusive caller operations. A caller can
+  // drain edits and run its mutation without a timer starting another save in between.
+  const save = (): Promise<boolean> => enqueue(async () => (await saveOnce()).saved);
+  const flushAndRunExclusive = <U>(
+    operation: () => Promise<U>
+  ): Promise<{ saved: true; result: U } | { saved: false }> => enqueue(async () => {
+    clearTimers();
+    if (!await drainSaves()) {
+      return { saved: false };
+    }
+    return { saved: true, result: await operation() };
+  });
 
   // Schedule a debounced save whenever data changes and differs from the
   // last-saved snapshot. The maxWait timer caps how long continuous edits
@@ -230,6 +269,7 @@ function useAutosave<T, R = unknown>({
   return {
     status: shownStatus,
     flush: save,
+    flushAndRunExclusive,
     cancel: clearTimers,
     markSaved
   };

@@ -14,7 +14,8 @@ const isIndicatorChecked = (value: unknown): boolean => value === -1 || value ==
 
 export const getGermTrayColumns = (
   updateRow: (row: GermTrayColumn) => void,
-  onDeleteTray?: (row: GermTrayColumn) => void
+  onDeleteTray?: (row: GermTrayColumn) => void,
+  isEditable = true
 ): MRT_ColumnDef<GermTrayColumn>[] => [
   {
     accessorKey: 'germinatorTrayId',
@@ -35,7 +36,9 @@ export const getGermTrayColumns = (
   {
     accessorKey: 'germinatorId',
     header: 'Germinator Id',
+    enableEditing: isEditable,
     muiEditTextFieldProps: ({ row }) => ({
+      disabled: !isEditable,
       value: row.original.germinatorId ?? '',
       onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
         const newValue = e.target.value.trim(); // keep blank if user deletes
@@ -59,6 +62,7 @@ export const getGermTrayColumns = (
         kind="ghost"
         size="sm"
         aria-label="Delete tray"
+        disabled={!isEditable}
         onClick={(e: React.MouseEvent) => {
           e.stopPropagation();
           onDeleteTray?.(row.original);
@@ -71,7 +75,8 @@ export const getGermTrayColumns = (
 ];
 
 export const getGermTrayTestsColumns = (
-  onDeleteRow?: (row: GermTrayTestType) => void
+  onDeleteRow?: (row: GermTrayTestType) => void,
+  isEditable = true
 ): MRT_ColumnDef<GermTrayTestType>[] => [
   {
     accessorKey: 'seedlotNumber',
@@ -179,7 +184,7 @@ export const getGermTrayTestsColumns = (
         kind="ghost"
         size="sm"
         aria-label="Remove from tray"
-        disabled={row.original.riaSkey == null || row.original.updateTimestamp == null}
+        disabled={!isEditable || row.original.riaSkey == null || row.original.updateTimestamp === undefined}
         onClick={() => onDeleteRow?.(row.original)}
       >
         <TrashCan size={15} />

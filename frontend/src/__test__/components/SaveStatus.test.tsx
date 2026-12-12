@@ -1,4 +1,6 @@
 import React from 'react';
+import { vi, describe, it, expect, afterEach } from 'vitest';
+import '@testing-library/jest-dom/vitest';
 import {
   render, screen, fireEvent, act
 } from '@testing-library/react';
@@ -50,5 +52,20 @@ describe('SaveStatus', () => {
     expect(screen.getByText(/unsaved changes will be lost/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
     expect(onReload).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows only a short label for a compact conflict', () => {
+    render(
+      <SaveStatus
+        status={{ state: 'conflict' }}
+        onRetry={vi.fn()}
+        onReload={vi.fn()}
+        compactConflict
+      />
+    );
+
+    expect(screen.getByText('Conflict')).toBeInTheDocument();
+    expect(screen.queryByText(/unsaved changes will be lost/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reload' })).not.toBeInTheDocument();
   });
 });

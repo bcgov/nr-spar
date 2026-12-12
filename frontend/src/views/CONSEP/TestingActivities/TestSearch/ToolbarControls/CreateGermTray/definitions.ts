@@ -11,10 +11,12 @@ export interface GermTrayOptions {
 export interface CreateGermTrayProps {
   selectedRows: TestingSearchResponseType[];
   onClose: () => void;
+  onConflictReload: () => Promise<void>;
 }
 
 export interface CreateGermTrayRequest {
   activityTypeCd: string;
   riaSkey: number;
   actualBeginDtTm: string | null;
+  activityUpdateTimestamp: string | null;
 }

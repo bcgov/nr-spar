@@ -81,8 +81,14 @@ describe('MaintainGermTray conflict', () => {
     await waitFor(() => expect(screen.getByText('Conflict detected')).toBeInTheDocument());
     expect(screen.queryByText('Please reselect.')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Reload/i }));
-    await waitFor(() => expect(screen.queryByText('Conflict detected')).not.toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Close conflict message' }));
+    expect(screen.queryByRole('button', { name: 'Close conflict message' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reload form' })).toBeInTheDocument();
+    act(() => { deleteTray(tray); });
+    expect(screen.getByRole('button', { name: 'Delete germ tray' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reload form' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Reload form' })).not.toBeInTheDocument());
   });
 
   it('Reload refreshes the cached contents of a tray that is not selected', async () => {

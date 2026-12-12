@@ -42,15 +42,16 @@ import ActivityResult from '../ActivityResult';
 import ActivityDateField from '../ActivityDateField';
 import ButtonGroup from '../ButtonGroup';
 import {
-  ImpurityDisplayType, ImpurityPayload,
-  RichImpurityType, SingleImpurityType
+  ImpurityDisplayType, ImpurityPayload, SingleImpurityType
 } from './definitions';
 import { impuritiesPerReplicate, purityReplicatesChecker } from './utils';
 import {
   fieldsConfig, actionModalOptions, COMPLETE, ACCEPT
 } from './constants';
 import useTestAutosave from '../hooks/useTestAutosave';
+import isEditConflict from '../hooks/isEditConflict';
 import SaveStatus from '../../../../components/CONSEP/SaveStatus';
+import EditConflictBanner from '../../../../components/CONSEP/EditConflictBanner';
 
 import './styles.scss';
 
@@ -77,7 +78,8 @@ const PurityContent = () => {
 
   const {
     activityRecord, updateActivityRecord, replicates, setReplicates, setReplicatesBlocked,
-    hydrate, saveNow, saveStatus, isDateRangeValid, clearConflict
+    hydrate, saveNow, saveStatus, isDateRangeValid, isConflict, isActivityMutationRunning, requireReload,
+    runActivityMutation, clearConflict
   } = useTestAutosave('purityTest', riaKey, !isLocked);
 
   const testActivityQuery = useQuery({
@@ -92,14 +94,14 @@ const PurityContent = () => {
   });
 
   const updateImpuritiesMutation = useMutation({
-    mutationFn: (impurityPayload: ImpurityPayload[]) => patchImpurities(
-      riaKey || '',
-      impurityPayload
+    mutationFn: (impurityPayload: ImpurityPayload[]) => runActivityMutation(
+      (version) => patchImpurities(riaKey || '', impurityPayload, version)
     ),
     onSuccess: (updatedImpurities) => {
       setImpurities(impuritiesPerReplicate(updatedImpurities));
     },
     onError: (error: AxiosError) => {
+      if (isEditConflict(error)) return;
       setAlert({
         isSuccess: false,
         message: `Failed to update activity record: ${error.message}`
@@ -110,15 +112,14 @@ const PurityContent = () => {
   const deleteImpuritiesMutation = useMutation({
     mutationFn: (
       { replicateNumber, debrisRank }: { replicateNumber: string; debrisRank: string }
-    ) => deleteImpurity(
-      riaKey || '',
-      replicateNumber,
-      debrisRank
+    ) => runActivityMutation(
+      (version) => deleteImpurity(riaKey || '', replicateNumber, debrisRank, version)
     ),
-    onSuccess: (updatedImpurities: RichImpurityType[]) => {
+    onSuccess: (updatedImpurities) => {
       setImpurities(impuritiesPerReplicate(updatedImpurities));
     },
     onError: (error: AxiosError) => {
+      if (isEditConflict(error)) return;
       setAlert({
         isSuccess: false,
         message: `Failed to update activity record: ${error.message}`
@@ -340,6 +341,7 @@ const PurityContent = () => {
       kind: 'primary',
       size: 'lg',
       icon: Calculator,
+      disabled: isConflict,
       action: handleCalculateAverage
     },
     {
@@ -348,7 +350,7 @@ const PurityContent = () => {
       kind: 'tertiary',
       size: 'lg',
       icon: Checkmark,
-      disabled: isLocked,
+      disabled: isLocked || isConflict,
       action: handleCompleteTestModal
     },
     {
@@ -357,7 +359,7 @@ const PurityContent = () => {
       kind: 'tertiary',
       size: 'lg',
       icon: CheckmarkOutline,
-      disabled: isAccepted || !isCompleted,
+      disabled: isAccepted || !isCompleted || isConflict,
       action: handleAcceptTestModal
     },
     {
@@ -405,7 +407,10 @@ const PurityContent = () => {
               : ''
           }
           value={impurity.debrisCategory}
-          disabled={isLocked || isImpurityCodesPending || isImpurityCodesError}
+          disabled={
+            isLocked || isConflict || isActivityMutationRunning
+            || isImpurityCodesPending || isImpurityCodesError
+          }
           onChange={(e: ComboBoxEvent) => {
             const { selectedItem } = e;
             if (!selectedItem) {
@@ -436,7 +441,7 @@ const PurityContent = () => {
           )}
           renderIcon={TrashCan}
           iconDescription="Remove impurity"
-          disabled={isLocked}
+          disabled={isLocked || isConflict || isActivityMutationRunning}
         />
       </Column>
     </Row>
@@ -485,7 +490,7 @@ const PurityContent = () => {
                     size="md"
                     kind="tertiary"
                     renderIcon={Add}
-                    disabled={isLocked}
+                    disabled={isLocked || isConflict || isActivityMutationRunning}
                     onClick={() => addImpurity(replicateNumber)}
                   >
                     {fieldsConfig.impuritySection.buttonText}
@@ -500,6 +505,7 @@ const PurityContent = () => {
 
   return (
     <FlexGrid className="consep-purity-content">
+      {isConflict && <EditConflictBanner onReload={handleReloadOnConflict} />}
       {
         alert?.message
         && (
@@ -524,6 +530,7 @@ const PurityContent = () => {
         }}
         onRequestSubmit={async () => {
           setModalOpen(false);
+          if (isConflict) return;
           if (modalType === COMPLETE) {
             const errors = purityReplicatesChecker(replicates);
 
@@ -569,7 +576,12 @@ const PurityContent = () => {
               : null
           }
         </>
-        <SaveStatus status={saveStatus} onRetry={saveNow} onReload={handleReloadOnConflict} />
+        <SaveStatus
+          status={saveStatus}
+          onRetry={saveNow}
+          onReload={handleReloadOnConflict}
+          compactConflict
+        />
       </Row>
       <Row className="consep-purity-content-activity-summary">
         <ActivitySummary
@@ -582,12 +594,14 @@ const PurityContent = () => {
           replicateType="purityTest"
           replicatesData={replicates}
           riaKey={Number(riaKey)}
-          isEditable={!isLocked}
+          isEditable={!isLocked && !isConflict && !isActivityMutationRunning}
           initValidationErrors={validationErrors}
           updateReplicates={setReplicates}
           setAlert={handleAlert}
           tableBodyRef={tableBodyRef}
           onSaveBlockedChange={setReplicatesBlocked}
+          runActivityMutation={runActivityMutation}
+          requireReload={requireReload}
           hideActions
         />
       </Row>
@@ -598,7 +612,7 @@ const PurityContent = () => {
             config={fieldsConfig.startDate}
             value={activityRecord?.actualBeginDateTime}
             invalid={!isDateRangeValid}
-            disabled={isLocked}
+            disabled={isLocked || isConflict}
             onChange={(value) => updateActivityRecord({ actualBeginDateTime: value })}
           />
         </Column>
@@ -608,14 +622,14 @@ const PurityContent = () => {
             config={fieldsConfig.endDate}
             value={activityRecord?.actualEndDateTime}
             invalid={!isDateRangeValid}
-            disabled={isLocked}
+            disabled={isLocked || isConflict}
             onChange={(value) => updateActivityRecord({ actualEndDateTime: value })}
           />
         </Column>
         <Column sm={2} md={2} lg={5} xlg={5}>
           <ComboBox
             className="category-combobox"
-            disabled={isLocked}
+            disabled={isLocked || isConflict}
             id="purity-content-category"
             name="category"
             items={fieldsConfig.category.options}
@@ -653,7 +667,7 @@ const PurityContent = () => {
             rows={1}
             maxCount={500}
             enableCounter
-            disabled={isLocked}
+            disabled={isLocked || isConflict}
             value={activityRecord?.riaComment || ''}
             onChange={(e: { target: { value: string } }) => {
               updateActivityRecord({

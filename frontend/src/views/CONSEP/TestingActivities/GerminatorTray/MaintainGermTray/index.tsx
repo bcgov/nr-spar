@@ -36,7 +36,9 @@ import { getGermTrayColumns, getGermTrayTestsColumns } from './constants';
 import { GermTrayColumn } from './definitions';
 import useAutosave from '../../../../../hooks/useAutosave';
 import SaveStatus from '../../../../../components/CONSEP/SaveStatus';
+import EditConflictBanner from '../../../../../components/CONSEP/EditConflictBanner';
 import useActivityConflict from '../../hooks/useActivityConflict';
+import isEditConflict from '../../hooks/isEditConflict';
 import './styles.scss';
 
 const BREAD_CRUMB_ITEMS = [{ name: 'CONSEP', path: ROUTES.CONSEP_FAVOURITE_ACTIVITIES }];
@@ -126,7 +128,7 @@ const MaintainGermTrayPage = () => {
     }) => assignGerminatorId(germinatorTrayId, germinatorId, revisionCount),
     // Failures show as SaveStatus "Not saved" (or the conflict state on 409), not as a toast.
     onError: (error: any) => {
-      if (error?.response?.status === 409) {
+      if (isEditConflict(error)) {
         markConflict();
       }
     }
@@ -197,7 +199,7 @@ const MaintainGermTrayPage = () => {
 
   const deleteFromTrayMutation = useMutation({
     mutationFn: async (row: GermTrayTestType) => {
-      if (row.riaSkey == null || row.updateTimestamp == null) {
+      if (row.riaSkey == null || row.updateTimestamp === undefined) {
         throw new Error('Cannot delete: missing test data');
       }
       // Removing the last test deletes the tray, locked on its revision: save a germinator id
@@ -227,7 +229,7 @@ const MaintainGermTrayPage = () => {
       }
     },
     onError: (error: any) => {
-      if (error?.response?.status === 409) {
+      if (isEditConflict(error)) {
         markConflict();
         return;
       }
@@ -258,7 +260,7 @@ const MaintainGermTrayPage = () => {
       });
 
       const deleteContents: GermTrayDeleteContentType[] = contents.map((content) => {
-        if (content.riaSkey == null || content.updateTimestamp == null) {
+        if (content.riaSkey == null || content.updateTimestamp === undefined) {
           throw new Error('Cannot delete: missing test data');
         }
         return {
@@ -279,7 +281,7 @@ const MaintainGermTrayPage = () => {
       }
     },
     onError: (error: any) => {
-      if (error?.response?.status === 409) {
+      if (isEditConflict(error)) {
         markConflict();
         return;
       }
@@ -314,16 +316,16 @@ const MaintainGermTrayPage = () => {
   };
 
   const handleConfirmDeleteTray = useCallback(() => {
-    if (!pendingDeleteTray) return;
+    if (!pendingDeleteTray || isConflict) return;
     deleteTrayMutation.mutate(pendingDeleteTray);
     setPendingDeleteTray(null);
-  }, [pendingDeleteTray, deleteTrayMutation]);
+  }, [pendingDeleteTray, deleteTrayMutation, isConflict]);
 
   const handleConfirmDeleteTest = useCallback(() => {
-    if (!pendingDeleteTest) return;
+    if (!pendingDeleteTest || isConflict) return;
     deleteFromTrayMutation.mutate(pendingDeleteTest);
     setPendingDeleteTest(null);
-  }, [pendingDeleteTest, deleteFromTrayMutation]);
+  }, [pendingDeleteTest, deleteFromTrayMutation, isConflict]);
 
   const updateRow = useCallback((updatedRow: GermTrayColumn) => {
     setTrays((prev) => prev.map(
@@ -336,21 +338,25 @@ const MaintainGermTrayPage = () => {
   }, []);
 
   const handleDeleteTrayClick = useCallback(
-    (tray: GermTrayColumn) => setPendingDeleteTray(tray),
-    []
+    (tray: GermTrayColumn) => {
+      if (!isConflict) setPendingDeleteTray(tray);
+    },
+    [isConflict]
   );
   const handleDeleteTestClick = useCallback(
-    (test: GermTrayTestType) => setPendingDeleteTest(test),
-    []
+    (test: GermTrayTestType) => {
+      if (!isConflict) setPendingDeleteTest(test);
+    },
+    [isConflict]
   );
 
   const germTrayColumns = useMemo(
-    () => getGermTrayColumns(updateRow, handleDeleteTrayClick),
-    [updateRow, handleDeleteTrayClick]
+    () => getGermTrayColumns(updateRow, handleDeleteTrayClick, !isConflict),
+    [updateRow, handleDeleteTrayClick, isConflict]
   );
   const germTrayTestsColumns = useMemo(
-    () => getGermTrayTestsColumns(handleDeleteTestClick),
-    [handleDeleteTestClick]
+    () => getGermTrayTestsColumns(handleDeleteTestClick, !isConflict),
+    [handleDeleteTestClick, isConflict]
   );
 
   const filteredTrays = useMemo(() => {
@@ -419,12 +425,18 @@ const MaintainGermTrayPage = () => {
 
   return (
     <FlexGrid className="consep-maintain-germ-tray">
+      {isConflict && <EditConflictBanner onReload={handleReloadOnConflict} />}
       <Row className="consep-maintain-germ-tray-breadcrumb">
         <Breadcrumbs crumbs={BREAD_CRUMB_ITEMS} />
       </Row>
       <Row className="consep-maintain-germ-tray-title">
         <PageTitle title="Maintain germ tray" />
-        <SaveStatus status={saveStatus} onRetry={flush} onReload={handleReloadOnConflict} />
+        <SaveStatus
+          status={saveStatus}
+          onRetry={flush}
+          onReload={handleReloadOnConflict}
+          compactConflict
+        />
       </Row>
       {(alert?.message || traysErrorMessage || trayContentsErrorMessage) && (
         <Row className="consep-maintain-germ-tray-alert">
@@ -470,6 +482,7 @@ const MaintainGermTrayPage = () => {
                   placeholder="Germ tray"
                   size="sm"
                   value={traySearch}
+                  disabled={isConflict}
                   onChange={(e: any) => setTraySearch(e.target.value)}
                 />
               </div>
@@ -482,12 +495,14 @@ const MaintainGermTrayPage = () => {
                   hideLabel
                   placeholder="Germinator entry"
                   size="sm"
+                  disabled={isConflict}
                 />
               </div>
             </div>
           )}
           renderBottomToolbarCustomActions={renderTrayActions}
           enablePagination
+          enableEditing={!isConflict}
           onRowClick={handleTrayRowClick}
           initialState={{
             pagination: { pageSize: 5, pageIndex: 0 }
@@ -503,6 +518,7 @@ const MaintainGermTrayPage = () => {
           renderTopToolbarCustomActions={() => (<div className="consep-maintain-germ-tray-tests-title">Tray contents</div>)}
           renderBottomToolbarCustomActions={renderTrayActions}
           enablePagination
+          enableEditing={false}
           initialState={{
             pagination: { pageSize: 5, pageIndex: 0 }
           }}
@@ -514,6 +530,7 @@ const MaintainGermTrayPage = () => {
         size="sm"
         modalHeading="Confirm deletion"
         primaryButtonText="Delete germ tray"
+        primaryButtonDisabled={isConflict}
         secondaryButtonText="Back"
         onRequestSubmit={handleConfirmDeleteTray}
         onRequestClose={() => setPendingDeleteTray(null)}
@@ -527,6 +544,7 @@ const MaintainGermTrayPage = () => {
         danger
         modalHeading="Confirm deletion"
         primaryButtonText="Delete germ test"
+        primaryButtonDisabled={isConflict}
         secondaryButtonText="Back"
         onRequestSubmit={handleConfirmDeleteTest}
         onRequestClose={() => setPendingDeleteTest(null)}
