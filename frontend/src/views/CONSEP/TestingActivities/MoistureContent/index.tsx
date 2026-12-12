@@ -70,7 +70,7 @@ const MoistureContent = () => {
 
   const {
     activityRecord, updateActivityRecord, replicates, setReplicates, setReplicatesBlocked,
-    hydrate, saveNow, saveStatus, isDateRangeValid, isConflict, requireReload,
+    hydrate, saveNow, saveStatus, isDateRangeValid, isConflict, isActivityMutationRunning, requireReload,
     runActivityMutation, clearConflict
   } = useTestAutosave('moistureTest', riaKey, !isLocked);
 
@@ -376,7 +376,7 @@ const MoistureContent = () => {
           replicatesData={replicates}
           replicateType="moistureTest"
           riaKey={activityRiaKey}
-          isEditable={!isLocked && !isConflict}
+          isEditable={!isLocked && !isConflict && !isActivityMutationRunning}
           initValidationErrors={validationErrors}
           updateReplicates={setReplicates}
           setAlert={handleAlert}

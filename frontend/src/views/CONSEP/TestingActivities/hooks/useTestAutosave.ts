@@ -43,6 +43,7 @@ const useTestAutosave = (
   const conflictRef = useRef(false);
   const versionRef = useRef<ActivityVersion | undefined>(undefined);
   const mutationRunningRef = useRef(false);
+  const [isActivityMutationRunning, setIsActivityMutationRunning] = useState(false);
   const mutationBlocksSaveRef = useRef(false);
   const [mutationBlocksSave, setMutationBlocksSave] = useState(false);
 
@@ -141,6 +142,7 @@ const useTestAutosave = (
       throw new Error('This activity cannot be edited until it is reloaded.');
     }
     mutationRunningRef.current = true;
+    setIsActivityMutationRunning(true);
     try {
       if (!await flush()) {
         throw new Error('Pending edits could not be saved. Resolve them before continuing.');
@@ -173,6 +175,7 @@ const useTestAutosave = (
     } finally {
       mutationBlocksSaveRef.current = false;
       mutationRunningRef.current = false;
+      setIsActivityMutationRunning(false);
       setMutationBlocksSave(false);
     }
   };
@@ -196,6 +199,7 @@ const useTestAutosave = (
     saveStatus: status,
     isDateRangeValid,
     isConflict,
+    isActivityMutationRunning,
     requireReload: recordConflict,
     runActivityMutation,
     clearConflict: resetConflict

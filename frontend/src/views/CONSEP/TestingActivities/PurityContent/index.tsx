@@ -78,7 +78,7 @@ const PurityContent = () => {
 
   const {
     activityRecord, updateActivityRecord, replicates, setReplicates, setReplicatesBlocked,
-    hydrate, saveNow, saveStatus, isDateRangeValid, isConflict, requireReload,
+    hydrate, saveNow, saveStatus, isDateRangeValid, isConflict, isActivityMutationRunning, requireReload,
     runActivityMutation, clearConflict
   } = useTestAutosave('purityTest', riaKey, !isLocked);
 
@@ -407,7 +407,10 @@ const PurityContent = () => {
               : ''
           }
           value={impurity.debrisCategory}
-          disabled={isLocked || isConflict || isImpurityCodesPending || isImpurityCodesError}
+          disabled={
+            isLocked || isConflict || isActivityMutationRunning
+            || isImpurityCodesPending || isImpurityCodesError
+          }
           onChange={(e: ComboBoxEvent) => {
             const { selectedItem } = e;
             if (!selectedItem) {
@@ -438,7 +441,7 @@ const PurityContent = () => {
           )}
           renderIcon={TrashCan}
           iconDescription="Remove impurity"
-          disabled={isLocked || isConflict}
+          disabled={isLocked || isConflict || isActivityMutationRunning}
         />
       </Column>
     </Row>
@@ -487,7 +490,7 @@ const PurityContent = () => {
                     size="md"
                     kind="tertiary"
                     renderIcon={Add}
-                    disabled={isLocked || isConflict}
+                    disabled={isLocked || isConflict || isActivityMutationRunning}
                     onClick={() => addImpurity(replicateNumber)}
                   >
                     {fieldsConfig.impuritySection.buttonText}
@@ -591,7 +594,7 @@ const PurityContent = () => {
           replicateType="purityTest"
           replicatesData={replicates}
           riaKey={Number(riaKey)}
-          isEditable={!isLocked && !isConflict}
+          isEditable={!isLocked && !isConflict && !isActivityMutationRunning}
           initValidationErrors={validationErrors}
           updateReplicates={setReplicates}
           setAlert={handleAlert}
