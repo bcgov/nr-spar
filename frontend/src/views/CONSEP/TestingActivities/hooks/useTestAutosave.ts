@@ -145,6 +145,9 @@ const useTestAutosave = (
       if (!await flush()) {
         throw new Error('Pending edits could not be saved. Resolve them before continuing.');
       }
+      if (conflictRef.current) {
+        throw new Error('An edit conflict was detected. Reload before continuing.');
+      }
       if (versionRef.current === undefined) {
         throw new Error('The activity version is missing. Reload before editing.');
       }
