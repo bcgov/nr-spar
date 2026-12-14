@@ -26,7 +26,7 @@ x-frontend: &frontend
 services:
   database:
     container_name: database
-    image: postgis/postgis:18-master
+    image: postgis/postgis:19-master
     environment:
       <<: *postgres-vars
     volumes:
