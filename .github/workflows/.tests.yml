@@ -26,7 +26,9 @@ jobs:
   cypress:
     name: Cypress
     # Same environment as the deployment, so the Keycloak variables match its realm.
-    environment: ${{ inputs.environment }}
+    environment:
+      name: ${{ inputs.environment }}
+      deployment: false
     strategy:
       fail-fast: false
       matrix:

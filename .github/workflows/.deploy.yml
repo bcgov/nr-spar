@@ -52,7 +52,10 @@ permissions: {}
 jobs:
   init:
     name: Deploy (init)
-    environment: ${{ inputs.environment }}
+    environment:
+      name: ${{ inputs.environment }}
+      # No deployment messages on PRs
+      deployment: ${{ inputs.environment != 'dev' }}
     outputs:
       triggered: ${{ steps.trigger.outputs.triggered }}
     runs-on: ubuntu-26.04
@@ -113,7 +116,10 @@ jobs:
 
   deploy:
     name: Deploy
-    environment: ${{ inputs.environment }}
+    environment:
+      name: ${{ inputs.environment }}
+      # No deployment messages on PRs
+      deployment: ${{ inputs.environment != 'dev' }}
     needs: [init]
     runs-on: ubuntu-26.04
     timeout-minutes: 10
