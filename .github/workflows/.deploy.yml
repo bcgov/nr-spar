@@ -8,7 +8,7 @@ on:
 
       ### Typical / recommended
       environment:
-        description: GitHub environment; dev (PRs), test or prod. Holds the Keycloak variables
+        description: GitHub environment; dev (PRs), test or prod
         default: ""
         type: string
       tag:
@@ -69,6 +69,8 @@ jobs:
           parameters: -p ZONE=${{ inputs.target }}
             -p DB_PASSWORD='${{ secrets.DB_PASSWORD }}'
             -p FORESTCLIENTAPI_KEY='${{ secrets.FORESTCLIENTAPI_KEY }}'
+            -p KEYCLOAK_ISSUER_URI='${{ vars.KEYCLOAK_ISSUER_URI }}'
+            -p KEYCLOAK_CLIENT_ID='${{ vars.KEYCLOAK_CLIENT_ID }}'
             -p ORACLE_PASSWORD='${{ secrets.ORACLE_PASSWORD }}'
             -p ORACLE_SERVICE='${{ secrets.ORACLE_SERVICE }}'
             -p ORACLE_USER='${{ vars.ORACLE_USER }}'
@@ -118,22 +120,10 @@ jobs:
     strategy:
       matrix:
         name: [backend, frontend, oracle-api]
-        # KEYCLOAK_ISSUER_URI and KEYCLOAK_CLIENT_ID are variables of the dev,
-        # test and prod GitHub environments, as in nr-fspts.
         include:
-          - name: backend
-            parameters:
-              -p KEYCLOAK_ISSUER_URI="${{ vars.KEYCLOAK_ISSUER_URI }}"
-              -p KEYCLOAK_CLIENT_ID="${{ vars.KEYCLOAK_CLIENT_ID }}"
           - name: frontend
             parameters:
               -p VITE_SPAR_BUILD_VERSION=snapshot-${{ inputs.target }}
-              -p VITE_KEYCLOAK_ISSUER="${{ vars.KEYCLOAK_ISSUER_URI }}"
-              -p VITE_KEYCLOAK_CLIENT_ID="${{ vars.KEYCLOAK_CLIENT_ID }}"
-          - name: oracle-api
-            parameters:
-              -p KEYCLOAK_ISSUER_URI="${{ vars.KEYCLOAK_ISSUER_URI }}"
-              -p KEYCLOAK_CLIENT_ID="${{ vars.KEYCLOAK_CLIENT_ID }}"
     steps:
       - uses: bcgov/action-deployer-openshift@e2d60eb9cacceb89c3b97d8dcf0a2c460eea5eab # v4.2.3
         id: deploys
