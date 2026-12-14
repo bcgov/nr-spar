@@ -4,14 +4,13 @@ import { Button, Checkbox } from '@carbon/react';
 import * as Icons from '@carbon/icons-react';
 import { type MRT_TableInstance } from 'material-react-table';
 import { Menu, MenuItem } from '@mui/material';
-import type { TestingSearchResponseType } from '../../../../../../types/consep/TestingSearchType';
 import './styles.scss';
 
-const ShowHideColumnControl = ({
+const ShowHideColumnControl = <T extends Record<string, any>>({
   table,
   columnVisibilityLocalStorageKey = 'table-columns-visibility'
 }: {
-  table: MRT_TableInstance<TestingSearchResponseType>;
+  table: MRT_TableInstance<T>;
   columnVisibilityLocalStorageKey?: string;
 }) => {
   // The button element that the menu is attached to
@@ -44,10 +43,10 @@ const ShowHideColumnControl = ({
         kind="primary"
         aria-label="Edit Columns"
         size="md"
-        className="concep-test-search-table-toolbar-button"
+        className="consep-search-table-toolbar-button"
       >
         Edit Columns
-        <Icons.Column size={16} className="concep-test-search-table-toolbar-button-icon" />
+        <Icons.Column size={16} className="consep-search-table-toolbar-button-icon" />
       </Button>
 
       <Menu

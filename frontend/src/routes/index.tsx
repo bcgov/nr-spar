@@ -26,6 +26,7 @@ import PurityContent from '../views/CONSEP/TestingActivities/PurityContent';
 import TestSearch from '../views/CONSEP/TestingActivities/TestSearch';
 import MaintainGermTray from '../views/CONSEP/TestingActivities/GerminatorTray/MaintainGermTray';
 import GerminationContent from '../views/CONSEP/TestingActivities/GerminationContent';
+import CspRequestSearch from '../views/CONSEP/CspRequests/CspRequestSearch';
 
 // Dropped rather than redirected so an unmatched path yields the app's normal
 // "route not found" behaviour when B-class is turned off.
@@ -184,6 +185,12 @@ export const buildRoutes = (seedlotBEnabled: boolean): Array<RouteObject> => [
     path: ROUTES.MAINTAIN_GERMINATION_TRAY_SCREEN,
     element: (
       <MaintainGermTray />
+    )
+  },
+  {
+    path: ROUTES.CSP_REQUEST,
+    element: (
+      <CspRequestSearch />
     )
   },
   ...(seedlotBEnabled ? bClassRoutes : [])

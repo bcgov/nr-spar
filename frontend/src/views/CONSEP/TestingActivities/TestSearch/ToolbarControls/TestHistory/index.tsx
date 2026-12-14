@@ -8,9 +8,9 @@ import GenericTable from '../../../../../../components/GenericTable';
 import { getTestHistoryTableColumns } from './constants';
 import type {
   PaginatedTestingSearchResponseType,
-  TestingSearchResponseType,
-  PaginationInfoType
+  TestingSearchResponseType
 } from '../../../../../../types/consep/TestingSearchType';
+import type { PaginationInfoType } from '../../../../../../types/SearchTypes';
 
 type TestHistoryProps = {
   lotNumbers: string[];

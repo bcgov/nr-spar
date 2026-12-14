@@ -5,7 +5,7 @@ import { type MRT_ColumnDef } from 'material-react-table';
 import { Checkbox } from '@mui/material';
 import { Button } from '@carbon/react';
 import { TrashCan } from '@carbon/icons-react';
-import { formatDateCell } from '../../TestSearch/constants';
+import { formatDateCell } from '../../../../../utils/ConsepSearchUtils';
 import { GermTrayColumn } from './definitions';
 import { GermTrayTestType } from '../../../../../types/consep/GerminatorTrayType';
 

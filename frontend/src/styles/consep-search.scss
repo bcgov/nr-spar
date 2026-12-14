@@ -1,0 +1,62 @@
+// Layout shared by the CONSEP search screens: breadcrumb, filter bar,
+// filter tags, alerts and results table.
+@use '@bcgov-nr/nr-theme/design-tokens/variables.scss' as vars;
+
+.consep-search-content {
+  .consep-search-breadcrumb {
+    margin-bottom: 0.5rem;
+  }
+
+  .consep-search-filters {
+    position: relative;
+    margin-top: 0.5rem;
+    margin-bottom: 0.5rem;
+
+    & > div:first-child {
+      padding-inline-start: 1rem;
+    }
+
+    & > div {
+      padding-inline: 0.1rem;
+    }
+
+    .search-date-input {
+      & .#{vars.$bcgov-prefix}--date-picker.#{vars.$bcgov-prefix}--date-picker--single,
+      & .#{vars.$bcgov-prefix}--date-picker-container,
+      & input {
+        inline-size: 100%;
+      }
+    }
+
+    .filters-row {
+      display: flex;
+      gap: 0.25rem; // spacing between inputs/buttons
+      align-items: flex-start;
+
+      .filters-row-buttons {
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.25rem;
+        margin-top: 1.8rem;
+      }
+
+      @media (max-width: 1200px) {
+        flex-wrap: wrap; // allow wrapping on smaller screens
+      }
+    }
+  }
+
+  input[type='number']::-webkit-outer-spin-button,
+  input[type='number']::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  input[type='number'] {
+    appearance: textfield;
+  }
+
+  .#{vars.$bcgov-prefix}--inline-notification {
+    max-inline-size: none;
+  }
+}

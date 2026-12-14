@@ -48,6 +48,20 @@ export type SearchRequest<F extends string = string> = {
   unpaged?: boolean
 };
 
+/** Paging state kept by the search screens' tables. */
+export type PaginationInfoType = {
+  totalElements: number,
+  totalPages: number,
+  pageNumber: number,
+  pageSize: number
+};
+
+/** A material-react-table sort entry. */
+export type Sorting = {
+  id: string,
+  desc: boolean
+};
+
 export type PageResponse<T> = {
   content: T[],
   page: {

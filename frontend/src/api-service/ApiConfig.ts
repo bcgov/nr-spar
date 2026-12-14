@@ -77,6 +77,8 @@ const ApiConfig = {
 
   searchTestActivities: `${oracleServerHost}/api/testing-activities`,
 
+  cspRequests: `${oracleServerHost}/api/csp-requests`,
+
   testCodes: `${oracleServerHost}/api/test-codes`,
 
   activities: `${oracleServerHost}/api/activities`,

@@ -1,3 +1,5 @@
+import { PaginationInfoType } from '../SearchTypes';
+
 export type TestingSearchResponseType = {
   seedlotDisplay: string;
   requestItem: string;
@@ -28,14 +30,6 @@ export type TestingSearchResponseType = {
   activityTypeCd: string;
   germTestInd: 0 | -1 | null;
   assignedTrayInd: 0 | -1 | null;
-};
-
-// Type for pagination details
-export type PaginationInfoType = {
-  totalElements: number;
-  totalPages: number;
-  pageNumber: number;
-  pageSize: number;
 };
 
 export type PaginatedTestingSearchResponseType = {

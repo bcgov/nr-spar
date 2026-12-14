@@ -1,0 +1,30 @@
+meta {
+  name: Search CSP requests
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/csp-requests/search?view={{view}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "filter": {
+      "criteria": [
+        { "field": "requestTypeSt", "operator": "IN", "values": ["CSP", "ASP"] },
+        { "field": "sprRqstStatusSt", "operator": "IN", "values": ["PND", "APP", "ACT", "COM"] },
+        { "field": "requestYr", "operator": "EQ", "values": [2025] }
+      ]
+    },
+    "sort": [ { "field": "reqId", "direction": "DESC" } ],
+    "page": 0,
+    "size": 20
+  }
+}
+
+vars:pre-request {
+  view: ACTUAL
+}

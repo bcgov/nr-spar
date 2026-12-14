@@ -26,12 +26,8 @@ import {
 } from '../../../../../../api-service/consep/testCodesAPI';
 import { addActivities, validateAddGermTest } from '../../../../../../api-service/consep/activitiesAPI';
 import isCommitmentIndicatorYes from '../../../../../../api-service/requestSeedlotAndVeglotAPI';
-import {
-  DATE_FORMAT,
-  dateField,
-  toSelectedItemString,
-  isFamilyLot
-} from '../../constants';
+import { DATE_FORMAT, dateField, toSelectedItemString } from '../../../../../../utils/ConsepSearchUtils';
+import { isFamilyLot } from '../../constants';
 import { getAddActivityTableColumns } from './constants';
 import { THREE_HALF_HOURS, THREE_HOURS } from '../../../../../../config/TimeUnits';
 import ComboBoxEvent from '../../../../../../types/ComboBoxEvent';

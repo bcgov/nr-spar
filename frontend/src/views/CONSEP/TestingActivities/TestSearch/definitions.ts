@@ -1,3 +1,5 @@
+import type { ValidationErrorType } from '../../../../utils/ConsepSearchUtils';
+
 export type ActivitySearchRequest = {
   lotNumbers?: string[];
   testTypes?: string[];
@@ -29,11 +31,6 @@ export type ActivitySearchRequest = {
   familyLotsOnly?: boolean;
 };
 
-export type ValidationErrorType = {
-  error: boolean;
-  errorMessage: string;
-}
-
 export type ActivitySearchValidation = {
   lotNumbers: ValidationErrorType[];
   germinatorTray: ValidationErrorType;
@@ -42,17 +39,8 @@ export type ActivitySearchValidation = {
   orchardId: ValidationErrorType;
 };
 
-export type Sorting = {
-  id: string;
-  desc: boolean;
-};
-
 export interface ExportMutationVariables {
   filter: ActivitySearchRequest;
   sortBy?: string;
   sortDirection?: 'asc' | 'desc';
-}
-
-export interface VisibilityConfig {
-  [key: string]: boolean;
 }

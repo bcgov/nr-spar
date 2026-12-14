@@ -17,7 +17,10 @@ type ClientAndCodeInputProps = {
   showCheckbox?: boolean,
   readOnly?: boolean,
   maxInputColSize?: number,
-  checkBoxInput?: BooleanInputType
+  checkBoxInput?: BooleanInputType,
+  // Both inputs may be left empty, e.g. as search filters; emptying one clears its value
+  allowEmpty?: boolean,
+  modalLabel?: string
 }
 
 export default ClientAndCodeInputProps;

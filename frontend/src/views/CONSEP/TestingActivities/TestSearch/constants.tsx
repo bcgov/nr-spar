@@ -5,43 +5,12 @@ import { Tag } from '@carbon/react';
 import ROUTES from '../../../../routes/constants';
 import { CrumbType } from '../../../../components/Breadcrumbs/definitions';
 import { TestingSearchResponseType } from '../../../../types/consep/TestingSearchType';
-import { ActivitySearchValidation, ValidationErrorType, ActivitySearchRequest } from './definitions';
+import { formatDateCell, initialErrorValue, tableCellProps } from '../../../../utils/ConsepSearchUtils';
+import { ActivitySearchValidation, ActivitySearchRequest } from './definitions';
 
 export const SAFE_MARGIN = 16;
-export const DATE_FORMAT = 'Y/m/d';
 export const TESTING_ACTIVITIES_SEARCH_PAGE_ID = 'CONSEP_TESTING_ACTIVITIES_SEARCH';
-export const dateField = {
-  placeholderText: 'yyyy/mm/dd',
-  helperText: 'year/month/day',
-  get minStartDate() {
-    const today = new Date();
-    return new Date(today.getFullYear() - 300, today.getMonth(), today.getDate());
-  },
-  get maxEndDate() {
-    const today = new Date();
-    return new Date(today.getFullYear() + 300, today.getMonth(), today.getDate());
-  },
-  get todayDate() {
-    const today = new Date();
-    const localDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-    return localDate;
-  }
-};
 
-export const formatDateCell = (value: string | null) => {
-  if (!value) return '';
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-
-  const year = date.getFullYear();
-  const month = (date.getMonth() + 1).toString().padStart(2, '0');
-  const day = date.getDate().toString().padStart(2, '0');
-
-  return `${year}-${month}-${day}`;
-};
-
-export const toSelectedItemString = (v?: string | null) => (v ?? null);
 export const isFamilyLot = (lot: string) => lot.toUpperCase().startsWith('F');
 
 export const testSearchCrumbs: CrumbType[] = [
@@ -57,11 +26,6 @@ export const testSearchCrumbs: CrumbType[] = [
 
 export const advDateTypes: string[] = ['actual', 'revised'];
 
-export const initialErrorValue: ValidationErrorType = {
-  error: false,
-  errorMessage: ''
-};
-
 export const errorMessages = {
   lotMax: 'Maximum of 5 lot numbers allowed.',
   lotMaxChar: '5 character max for seedlot numbers',
@@ -69,8 +33,6 @@ export const errorMessages = {
   lotDuplicate: 'Duplicate lot number entered',
   germTrayMax: '5 digits max',
   reqId: '12 character max',
-  reqYearSize: 'Year must be a 4-digit number',
-  reqYearInterval: 'Year must be between 1900 and 9999',
   orchardId: '3 character max'
 };
 
@@ -81,12 +43,6 @@ export const iniActSearchValidation: ActivitySearchValidation = {
   requestYear: initialErrorValue,
   orchardId: initialErrorValue
 };
-
-export const hasValidationErrors = (validation: ActivitySearchValidation): boolean => (
-  Object.values(validation).some(
-    (field) => (Array.isArray(field) ? field.some((f) => f.error) : field.error)
-  )
-);
 
 export const testRanks: string[] = [
   'A', 'B', 'C', 'P'
@@ -110,15 +66,6 @@ const getResultValue = (
       return defaultValue;
   }
 };
-
-const tableCellProps = (alignment: 'left' | 'right' | 'center' = 'right') => ({
-  muiTableHeadCellProps: {
-    align: alignment
-  },
-  muiTableBodyCellProps: {
-    align: alignment
-  }
-});
 
 export const getTestingActivityListColumns = (): MRT_ColumnDef<TestingSearchResponseType>[] => [
   {

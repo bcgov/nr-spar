@@ -1,14 +1,13 @@
-import axios from 'axios';
-
 import ApiConfig from '../ApiConfig';
 import api from '../api';
+import { postSearch, toPaginatedResult } from '../searchAPI';
 
 import { ActivitySearchRequest } from '../../views/CONSEP/TestingActivities/TestSearch/definitions';
 import {
   PaginatedTestingSearchResponseType,
   TestingSearchResponseType
 } from '../../types/consep/TestingSearchType';
-import { PageResponse, SearchFilterGroup, SearchRequest } from '../../types/SearchTypes';
+import { SearchFilterGroup, SearchRequest } from '../../types/SearchTypes';
 import { filterBuilder } from '../../utils/SearchFilterUtils';
 
 const MAX_PAGE_SIZE = 100;
@@ -65,22 +64,9 @@ export const toActivitySearchFilter = (form: ActivitySearchRequest): SearchFilte
   return f.build();
 };
 
-const postSearch = (request: SearchRequest) => (
-  api.post(`${ApiConfig.searchTestActivities}/search`, request)
-    .then((res): PageResponse<TestingSearchResponseType> => res.data)
+const postActivitySearch = (request: SearchRequest) => (
+  postSearch<TestingSearchResponseType>(`${ApiConfig.searchTestActivities}/search`, request)
 );
-
-/**
- * The message to show for a failed search: the server's explanation (the
- * `detail` of a 400 problem response) when there is one.
- */
-export const searchErrorMessage = (error: unknown): string | undefined => {
-  if (axios.isAxiosError(error)) {
-    const detail = error.response?.data?.detail;
-    if (typeof detail === 'string' && detail) return detail;
-  }
-  return error instanceof Error && error.message ? error.message : undefined;
-};
 
 /** Returns the lot numbers that have no testing activities. */
 export const findMissingLotNumbers = (lotNumbers: string[]) => (
@@ -109,7 +95,7 @@ export const searchTestingActivities = async (
 
   if (unpaged) {
     // Export: every match in one response (the server caps how many rows it allows).
-    const all = await postSearch({ ...base, unpaged: true });
+    const all = await postActivitySearch({ ...base, unpaged: true });
     return {
       content: all.content,
       totalElements: all.page.totalElements,
@@ -121,16 +107,9 @@ export const searchTestingActivities = async (
 
   const lotNumbers = upperList(filter.lotNumbers);
   const [result, missingLotNumbers] = await Promise.all([
-    postSearch({ ...base, page, size: Math.min(size, MAX_PAGE_SIZE) }),
+    postActivitySearch({ ...base, page, size: Math.min(size, MAX_PAGE_SIZE) }),
     lotNumbers.length ? findMissingLotNumbers(lotNumbers) : Promise.resolve([])
   ]);
 
-  return {
-    content: result.content,
-    totalElements: result.page.totalElements,
-    totalPages: result.page.totalPages,
-    pageNumber: result.page.number,
-    pageSize: result.page.size,
-    missingLotNumbers
-  };
+  return { ...toPaginatedResult(result), missingLotNumbers };
 };

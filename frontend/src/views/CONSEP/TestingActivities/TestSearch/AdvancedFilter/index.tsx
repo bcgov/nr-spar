@@ -1,7 +1,6 @@
-import React, { ChangeEvent, useEffect, useRef } from 'react';
+import React, { ChangeEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  FlexGrid,
   Row,
   Column,
   CheckboxGroup,
@@ -9,9 +8,7 @@ import {
   DatePicker,
   DatePickerInput,
   ComboBox,
-  Button,
-  TextInput,
-  InlineNotification
+  TextInput
 } from '@carbon/react';
 
 import ComboBoxEvent from '../../../../../types/ComboBoxEvent';
@@ -21,13 +18,14 @@ import { getMultiOptList } from '../../../../../utils/MultiOptionsUtils';
 import { getRequestTypes, getTestCategoryCodes } from '../../../../../api-service/consep/testCodesAPI';
 
 import type { TestCodeType } from '../../../../../types/consep/TestingSearchType';
+import SearchFilterPopover from '../../../../../components/CONSEP/SearchFilterPopover';
 import {
-  advDateTypes, DATE_FORMAT, errorMessages, initialErrorValue,
-  testRanks, toSelectedItemString, dateField, hasValidationErrors
-} from '../constants';
+  DATE_FORMAT, dateField, initialErrorValue, toInputValue, toIsoDate, toSelectedItemString,
+  hasValidationErrors, updateSearchParams, validateRequestYear
+} from '../../../../../utils/ConsepSearchUtils';
+import { advDateTypes, errorMessages, testRanks } from '../constants';
 import { THREE_HALF_HOURS, THREE_HOURS } from '../../../../../config/TimeUnits';
 import { ActivitySearchRequest, ActivitySearchValidation } from '../definitions';
-import './styles.scss';
 
 type AdvancedFiltersProps = {
   searchParams: ActivitySearchRequest;
@@ -50,36 +48,6 @@ const AdvancedFilters = ({
   onSaveCriteria,
   isSavingCriteria
 }: AdvancedFiltersProps) => {
-  const popupRef = useRef<HTMLDivElement>(null);
-  const validationErrors = hasValidationErrors(validateSearch);
-
-  useEffect(() => {
-    const dismissPopup = () => {
-      if (popupRef.current?.contains(document.activeElement)) {
-        anchorRef.current?.focus();
-      }
-      onClose();
-    };
-
-    const handleClickOutside = (event: MouseEvent) => {
-      const target = event.target as HTMLElement;
-      if (popupRef.current?.contains(target) || anchorRef.current?.contains(target)) return;
-      // Datepicker calendars and combobox menus render in portals outside the popup
-      if (target.closest('.flatpickr-calendar, .cds--list-box__menu')) return;
-      dismissPopup();
-    };
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') dismissPopup();
-    };
-
-    document.addEventListener('click', handleClickOutside);
-    document.addEventListener('keydown', handleEscape);
-    return () => {
-      document.removeEventListener('click', handleClickOutside);
-      document.removeEventListener('keydown', handleEscape);
-    };
-  }, [onClose, anchorRef]);
-
   const testCategoryQuery = useQuery({
     queryKey: ['test-category-codes'],
     queryFn: getTestCategoryCodes,
@@ -103,22 +71,6 @@ const AdvancedFilters = ({
     staleTime: THREE_HOURS,
     gcTime: THREE_HALF_HOURS
   });
-
-  const updateSearchParams = <K extends keyof ActivitySearchRequest>(
-    prev: ActivitySearchRequest,
-    key: K,
-    value: ActivitySearchRequest[K] | null
-  ) => {
-    const updated = { ...prev };
-
-    if (value != null) {
-      updated[key] = value;
-    } else {
-      delete updated[key];
-    }
-
-    return updated;
-  };
 
   const handleCheckboxesChanges = (
     searchField: 'includeHistoricalTests' | 'germTestsOnly' | 'familyLotsOnly',
@@ -168,19 +120,6 @@ const AdvancedFilters = ({
     const { value } = e.target;
     const parsed = value === '' ? undefined : parseInt(value, 10);
 
-    let error = false;
-    let errorMessage = '';
-
-    if (parsed && value !== '') {
-      if (!/^\d{4}$/.test(value)) {
-        error = true;
-        errorMessage = errorMessages.reqYearSize;
-      } else if (parsed < 1900 || parsed > 9999) {
-        error = true;
-        errorMessage = errorMessages.reqYearInterval;
-      }
-    }
-
     setSearchParams((prev) => (
       updateSearchParams(
         prev,
@@ -191,10 +130,7 @@ const AdvancedFilters = ({
 
     setValidateSearch((prev) => ({
       ...prev,
-      requestYear: {
-        error,
-        errorMessage
-      }
+      requestYear: validateRequestYear(value)
     }));
   };
 
@@ -226,22 +162,6 @@ const AdvancedFilters = ({
     }));
   };
 
-  const formatDate = (raw: string | Date | undefined): string | undefined => {
-    if (!raw) {
-      return undefined;
-    }
-
-    if (typeof raw === 'string') {
-      return raw;
-    }
-
-    if (raw instanceof Date) {
-      return raw.toISOString().slice(0, 10);
-    }
-
-    return undefined;
-  };
-
   const handleAdvDateChange = (
     dates: (string | Date)[],
     group: 'actual' | 'revised',
@@ -249,7 +169,7 @@ const AdvancedFilters = ({
     range: 'From' | 'To'
   ) => {
     const raw = dates?.[0];
-    const value = formatDate(raw);
+    const value = toIsoDate(raw);
 
     const fromKey = `${group}${field}From` as keyof ActivitySearchRequest;
     const toKey = `${group}${field}To` as keyof ActivitySearchRequest;
@@ -325,10 +245,6 @@ const AdvancedFilters = ({
     return [date];
   };
 
-  const toInputValue = (
-    v: string | number | undefined | null
-  ) => (v === undefined || v === null ? '' : String(v));
-
   const clearFilters = () => {
     setSearchParams(() => ({} as ActivitySearchRequest));
 
@@ -340,365 +256,349 @@ const AdvancedFilters = ({
     }));
   };
 
+  const dropDownError = requestTypeQuery.error ?? testCategoryQuery.error ?? vegCodeQuery.error;
+
   return (
-    <div ref={popupRef} className="consep-test-filters-modal">
-      <FlexGrid className="consep-test-search-content">
-        {(requestTypeQuery.isError || testCategoryQuery.isError || vegCodeQuery.isError) && (
-          <InlineNotification
-            lowContrast
-            kind="error"
-            subtitle={`Failed to load dropdown list options: ${
-              (
-                (requestTypeQuery.error ?? testCategoryQuery.error ?? vegCodeQuery.error) as any
-              )?.response?.data?.message
-            }`}
+    <SearchFilterPopover
+      anchorRef={anchorRef}
+      onClose={onClose}
+      onSaveCriteria={onSaveCriteria}
+      isSavingCriteria={isSavingCriteria}
+      hasValidationErrors={hasValidationErrors(validateSearch)}
+      onClearFilters={clearFilters}
+      errorMessage={
+        dropDownError
+          ? `Failed to load dropdown list options: ${(dropDownError as any)?.response?.data?.message}`
+          : undefined
+      }
+    >
+      <Row>
+        <Column>
+          <CheckboxGroup
+            className="search-for-fields"
+            legendText="Search for"
+            orientation="horizontal"
+          >
+            <Checkbox
+              id="family-lots-only"
+              labelText="Family lots"
+              checked={!!searchParams.familyLotsOnly}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                handleCheckboxesChanges('familyLotsOnly', e.target.checked);
+              }}
+            />
+            <Checkbox
+              id="germination-only"
+              labelText="Germination tests only"
+              checked={!!searchParams.germTestsOnly}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                handleCheckboxesChanges('germTestsOnly', e.target.checked);
+              }}
+            />
+            <Checkbox
+              id="historical-tests"
+              labelText="Historical tests"
+              checked={!!searchParams.includeHistoricalTests}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                handleCheckboxesChanges('includeHistoricalTests', e.target.checked);
+              }}
+            />
+          </CheckboxGroup>
+        </Column>
+      </Row>
+      <Row>
+        <Column md={2} lg={4}>
+          <TextInput
+            id="request-id-input"
+            className="request-id-input"
+            labelText="Request ID"
+            value={toInputValue(searchParams.requestId)}
+            invalid={validateSearch.requestId.error}
+            invalidText={validateSearch.requestId.errorMessage}
+            onChange={(e: ChangeEvent<HTMLInputElement>) => {
+              handleRequestIdChange(e);
+            }}
           />
-        )}
-        <Row>
-          <Column>
-            <CheckboxGroup
-              className="search-for-fields"
-              legendText="Search for"
-              orientation="horizontal"
-            >
-              <Checkbox
-                id="family-lots-only"
-                labelText="Family lots"
-                checked={!!searchParams.familyLotsOnly}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                  handleCheckboxesChanges('familyLotsOnly', e.target.checked);
+        </Column>
+        <Column md={2} lg={4}>
+          <ComboBox
+            id="request-type-input"
+            className="request-type-input"
+            titleText="Request type"
+            items={requestTypeQuery.data ?? []}
+            onChange={(e: ComboBoxEvent) => {
+              handleComboBoxesChanges('requestType', e.selectedItem);
+            }}
+            selectedItem={toSelectedItemString(searchParams.requestType)}
+          />
+        </Column>
+        <Column md={2} lg={4}>
+          <TextInput
+            id="request-year-input"
+            className="request-year-input"
+            labelText="Request year"
+            type="number"
+            invalid={validateSearch.requestYear.error}
+            invalidText={validateSearch.requestYear.errorMessage}
+            onChange={(e: ChangeEvent<HTMLInputElement>) => {
+              handleRequestYearChange(e);
+            }}
+            value={toInputValue(searchParams.requestYear)}
+          />
+        </Column>
+        <Column md={2} lg={4}>
+          <TextInput
+            id="orchard-id-input"
+            className="orchard-id-input"
+            labelText="Orchard ID"
+            type="number"
+            invalid={validateSearch.orchardId.error}
+            invalidText={validateSearch.orchardId.errorMessage}
+            onChange={(e: ChangeEvent<HTMLInputElement>) => {
+              handleOrchardIdChange(e);
+            }}
+            value={toInputValue(searchParams.orchardId)}
+          />
+        </Column>
+      </Row>
+      <Row>
+        <Column md={2} lg={4}>
+          <ComboBox
+            id="category-input"
+            className="category-input"
+            titleText="Category"
+            items={testCategoryQuery.data ?? []}
+            onChange={(e: ComboBoxEvent) => {
+              handleComboBoxesChanges('testCategoryCd', e.selectedItem);
+            }}
+            selectedItem={toSelectedItemString(searchParams.testCategoryCd)}
+          />
+        </Column>
+        <Column md={2} lg={4}>
+          <ComboBox
+            id="rank-input"
+            className="rank-input"
+            titleText="Rank"
+            items={testRanks}
+            onChange={(e: ComboBoxEvent) => {
+              handleComboBoxesChanges('testRank', e.selectedItem);
+            }}
+            selectedItem={toSelectedItemString(searchParams.testRank)}
+          />
+        </Column>
+        <Column md={2} lg={4}>
+          <ComboBox
+            id="species-input"
+            className="species-input"
+            titleText="Species"
+            items={vegCodeQuery.data ?? []}
+            onChange={(e: ComboBoxEvent) => {
+              handleComboBoxesChanges('species', e.selectedItem ? e.selectedItem.code : undefined);
+            }}
+            selectedItem={vegCodeQuery.data?.find(
+              (o) => o.code === searchParams.species
+            )}
+          />
+        </Column>
+      </Row>
+      {
+        advDateTypes.map((dateType) => (
+          <Row key={`${dateType}-date-row`}>
+            <Column md={2} lg={4}>
+              <DatePicker
+                datePickerType="single"
+                className="advanced-date-input"
+                dateFormat={DATE_FORMAT}
+                minDate={dateField.minStartDate}
+                maxDate={dateField.maxEndDate}
+                onChange={(e: Array<Date>) => {
+                  const fromField = dateType === 'revised' ? 'StartDate' : 'BeginDate';
+                  handleAdvDateChange(e, dateType as 'actual' | 'revised', fromField, 'From');
                 }}
-              />
-              <Checkbox
-                id="germination-only"
-                labelText="Germination tests only"
-                checked={!!searchParams.germTestsOnly}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                  handleCheckboxesChanges('germTestsOnly', e.target.checked);
+                value={toDatePickerValue(
+                  dateType === 'actual'
+                    ? searchParams.actualBeginDateFrom
+                    : searchParams.revisedStartDateFrom,
+                  dateField.minStartDate.toISOString().slice(0, 10)
+                )}
+              >
+                <DatePickerInput
+                  id={`${dateType}-begin-from-input`}
+                  placeholder="yyyy/mm/dd"
+                  labelText={`${capitalizeFirstLetter(dateType)} begin date from`}
+                  autoComplete="off"
+                />
+              </DatePicker>
+            </Column>
+            <Column md={2} lg={4}>
+              <DatePicker
+                datePickerType="single"
+                className="advanced-date-input"
+                dateFormat={DATE_FORMAT}
+                minDate={
+                  dateType === 'actual'
+                    ? searchParams.actualBeginDateFrom ?? undefined
+                    : searchParams.revisedStartDateFrom ?? undefined
+                }
+                maxDate={dateField.maxEndDate}
+                onChange={(e: Array<Date>) => {
+                  const fromField = dateType === 'revised' ? 'StartDate' : 'BeginDate';
+                  handleAdvDateChange(e, dateType as 'actual' | 'revised', fromField, 'To');
                 }}
-              />
-              <Checkbox
-                id="historical-tests"
-                labelText="Historical tests"
-                checked={!!searchParams.includeHistoricalTests}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                  handleCheckboxesChanges('includeHistoricalTests', e.target.checked);
+                value={toDatePickerValue(
+                  dateType === 'actual'
+                    ? searchParams.actualBeginDateTo
+                    : searchParams.revisedStartDateTo,
+                  dateField.maxEndDate.toISOString().slice(0, 10)
+                )}
+              >
+                <DatePickerInput
+                  id={`${dateType}-begin-to-input`}
+                  placeholder="yyyy/mm/dd"
+                  labelText={`${capitalizeFirstLetter(dateType)} begin date to`}
+                  autoComplete="off"
+                />
+              </DatePicker>
+            </Column>
+            <Column md={2} lg={4}>
+              <DatePicker
+                datePickerType="single"
+                className="advanced-date-input"
+                dateFormat={DATE_FORMAT}
+                minDate={dateField.minStartDate}
+                maxDate={dateField.maxEndDate}
+                onChange={(e: Array<Date>) => {
+                  handleAdvDateChange(e, dateType as 'actual' | 'revised', 'EndDate', 'From');
                 }}
-              />
-            </CheckboxGroup>
-          </Column>
-        </Row>
-        <Row>
-          <Column md={2} lg={4}>
-            <TextInput
-              id="request-id-input"
-              className="request-id-input"
-              labelText="Request ID"
-              value={toInputValue(searchParams.requestId)}
-              invalid={validateSearch.requestId.error}
-              invalidText={validateSearch.requestId.errorMessage}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => {
-                handleRequestIdChange(e);
-              }}
-            />
-          </Column>
-          <Column md={2} lg={4}>
-            <ComboBox
-              id="request-type-input"
-              className="request-type-input"
-              titleText="Request type"
-              items={requestTypeQuery.data ?? []}
-              onChange={(e: ComboBoxEvent) => {
-                handleComboBoxesChanges('requestType', e.selectedItem);
-              }}
-              selectedItem={toSelectedItemString(searchParams.requestType)}
-            />
-          </Column>
-          <Column md={2} lg={4}>
-            <TextInput
-              id="request-year-input"
-              className="request-year-input"
-              labelText="Request year"
-              type="number"
-              invalid={validateSearch.requestYear.error}
-              invalidText={validateSearch.requestYear.errorMessage}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => {
-                handleRequestYearChange(e);
-              }}
-              value={toInputValue(searchParams.requestYear)}
-            />
-          </Column>
-          <Column md={2} lg={4}>
-            <TextInput
-              id="orchard-id-input"
-              className="orchard-id-input"
-              labelText="Orchard ID"
-              type="number"
-              invalid={validateSearch.orchardId.error}
-              invalidText={validateSearch.orchardId.errorMessage}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => {
-                handleOrchardIdChange(e);
-              }}
-              value={toInputValue(searchParams.orchardId)}
-            />
-          </Column>
-        </Row>
-        <Row>
-          <Column md={2} lg={4}>
-            <ComboBox
-              id="category-input"
-              className="category-input"
-              titleText="Category"
-              items={testCategoryQuery.data ?? []}
-              onChange={(e: ComboBoxEvent) => {
-                handleComboBoxesChanges('testCategoryCd', e.selectedItem);
-              }}
-              selectedItem={toSelectedItemString(searchParams.testCategoryCd)}
-            />
-          </Column>
-          <Column md={2} lg={4}>
-            <ComboBox
-              id="rank-input"
-              className="rank-input"
-              titleText="Rank"
-              items={testRanks}
-              onChange={(e: ComboBoxEvent) => {
-                handleComboBoxesChanges('testRank', e.selectedItem);
-              }}
-              selectedItem={toSelectedItemString(searchParams.testRank)}
-            />
-          </Column>
-          <Column md={2} lg={4}>
-            <ComboBox
-              id="species-input"
-              className="species-input"
-              titleText="Species"
-              items={vegCodeQuery.data ?? []}
-              onChange={(e: ComboBoxEvent) => {
-                handleComboBoxesChanges('species', e.selectedItem ? e.selectedItem.code : undefined);
-              }}
-              selectedItem={vegCodeQuery.data?.find(
-                (o) => o.code === searchParams.species
-              )}
-            />
-          </Column>
-        </Row>
-        {
-          advDateTypes.map((dateType) => (
-            <Row key={`${dateType}-date-row`}>
-              <Column md={2} lg={4}>
-                <DatePicker
-                  datePickerType="single"
-                  className="advanced-date-input"
-                  dateFormat={DATE_FORMAT}
-                  minDate={dateField.minStartDate}
-                  maxDate={dateField.maxEndDate}
-                  onChange={(e: Array<Date>) => {
-                    const fromField = dateType === 'revised' ? 'StartDate' : 'BeginDate';
-                    handleAdvDateChange(e, dateType as 'actual' | 'revised', fromField, 'From');
-                  }}
-                  value={toDatePickerValue(
-                    dateType === 'actual'
-                      ? searchParams.actualBeginDateFrom
-                      : searchParams.revisedStartDateFrom,
-                    dateField.minStartDate.toISOString().slice(0, 10)
-                  )}
-                >
-                  <DatePickerInput
-                    id={`${dateType}-begin-from-input`}
-                    placeholder="yyyy/mm/dd"
-                    labelText={`${capitalizeFirstLetter(dateType)} begin date from`}
-                    autoComplete="off"
-                  />
-                </DatePicker>
-              </Column>
-              <Column md={2} lg={4}>
-                <DatePicker
-                  datePickerType="single"
-                  className="advanced-date-input"
-                  dateFormat={DATE_FORMAT}
-                  minDate={
-                    dateType === 'actual'
-                      ? searchParams.actualBeginDateFrom ?? undefined
-                      : searchParams.revisedStartDateFrom ?? undefined
-                  }
-                  maxDate={dateField.maxEndDate}
-                  onChange={(e: Array<Date>) => {
-                    const fromField = dateType === 'revised' ? 'StartDate' : 'BeginDate';
-                    handleAdvDateChange(e, dateType as 'actual' | 'revised', fromField, 'To');
-                  }}
-                  value={toDatePickerValue(
-                    dateType === 'actual'
-                      ? searchParams.actualBeginDateTo
-                      : searchParams.revisedStartDateTo,
-                    dateField.maxEndDate.toISOString().slice(0, 10)
-                  )}
-                >
-                  <DatePickerInput
-                    id={`${dateType}-begin-to-input`}
-                    placeholder="yyyy/mm/dd"
-                    labelText={`${capitalizeFirstLetter(dateType)} begin date to`}
-                    autoComplete="off"
-                  />
-                </DatePicker>
-              </Column>
-              <Column md={2} lg={4}>
-                <DatePicker
-                  datePickerType="single"
-                  className="advanced-date-input"
-                  dateFormat={DATE_FORMAT}
-                  minDate={dateField.minStartDate}
-                  maxDate={dateField.maxEndDate}
-                  onChange={(e: Array<Date>) => {
-                    handleAdvDateChange(e, dateType as 'actual' | 'revised', 'EndDate', 'From');
-                  }}
-                  value={toDatePickerValue(
-                    dateType === 'actual'
-                      ? searchParams.actualEndDateFrom
-                      : searchParams.revisedEndDateFrom,
-                    dateField.minStartDate.toISOString().slice(0, 10)
-                  )}
-                >
-                  <DatePickerInput
-                    id={`${dateType}-end-from-input`}
-                    placeholder="yyyy/mm/dd"
-                    labelText={`${capitalizeFirstLetter(dateType)} end date from`}
-                    autoComplete="off"
-                  />
-                </DatePicker>
-              </Column>
-              <Column md={2} lg={4}>
-                <DatePicker
-                  datePickerType="single"
-                  className="advanced-date-input"
-                  dateFormat={DATE_FORMAT}
-                  minDate={
-                    dateType === 'actual'
-                      ? searchParams.actualBeginDateTo ?? undefined
-                      : searchParams.revisedStartDateTo ?? undefined
-                  }
-                  onChange={(e: Array<Date>) => {
-                    handleAdvDateChange(e, dateType as 'actual' | 'revised', 'EndDate', 'To');
-                  }}
-                  value={toDatePickerValue(
-                    dateType === 'actual'
-                      ? searchParams.actualEndDateTo
-                      : searchParams.revisedEndDateTo,
-                    dateField.maxEndDate.toISOString().slice(0, 10)
-                  )}
-                >
-                  <DatePickerInput
-                    id={`${dateType}-end-to-input`}
-                    placeholder="yyyy/mm/dd"
-                    labelText={`${capitalizeFirstLetter(dateType)} end date to`}
-                    autoComplete="off"
-                  />
-                </DatePicker>
-              </Column>
-            </Row>
-          ))
-        }
-        <Row>
-          <Column md={2} lg={4}>
-            <CheckboxGroup
-              className="germ-tray-status"
-              legendText="Germ tray assignment status"
-              orientation="horizontal"
-            >
-              <Checkbox
-                id="germ-tray-assigned"
-                labelText="Assigned"
-                checked={searchParams.germTrayAssignment === -1}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleCheckboxGroupsChange(e, 'germTrayAssignment')}
-              />
-              <Checkbox
-                id="germ-tray-unassigned"
-                labelText="Unassigned"
-                checked={searchParams.germTrayAssignment === 0}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleCheckboxGroupsChange(e, 'germTrayAssignment')}
-              />
-            </CheckboxGroup>
-          </Column>
-          <Column md={2} lg={4}>
-            <CheckboxGroup
-              className="completion-status"
-              legendText="Completion status"
-              orientation="horizontal"
-            >
-              <Checkbox
-                id="completion-complete"
-                labelText="Complete"
-                checked={searchParams.completeStatus === -1}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleCheckboxGroupsChange(e, 'completeStatus')}
-              />
-              <Checkbox
-                id="completion-incomplete"
-                labelText="Incomplete"
-                checked={searchParams.completeStatus === 0}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleCheckboxGroupsChange(e, 'completeStatus')}
-              />
-            </CheckboxGroup>
-          </Column>
-          <Column md={2} lg={4}>
-            <CheckboxGroup
-              className="accepted-status"
-              legendText="Accepted status"
-              orientation="horizontal"
-            >
-              <Checkbox
-                id="acception-accepted"
-                labelText="Accepted"
-                checked={searchParams.acceptanceStatus === -1}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleCheckboxGroupsChange(e, 'acceptanceStatus')}
-              />
-              <Checkbox
-                id="acception-unaccepted"
-                labelText="Unaccepted"
-                checked={searchParams.acceptanceStatus === 0}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleCheckboxGroupsChange(e, 'acceptanceStatus')}
-              />
-            </CheckboxGroup>
-          </Column>
-          <Column md={2} lg={4}>
-            <CheckboxGroup
-              className="seed-class"
-              legendText="Seed class"
-              orientation="horizontal"
-            >
-              <Checkbox
-                id="seed-class-a"
-                labelText="A class"
-                checked={searchParams.seedlotClass === 'A'}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleCheckboxGroupsChange(e, 'seedlotClass')}
-              />
-              <Checkbox
-                id="seed-class-b"
-                labelText="B class"
-                checked={searchParams.seedlotClass === 'B'}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleCheckboxGroupsChange(e, 'seedlotClass')}
-              />
-            </CheckboxGroup>
-          </Column>
-        </Row>
-        <Row className="button-row">
-          <Button
-            size="md"
-            kind="tertiary"
-            onClick={onSaveCriteria}
-            disabled={isSavingCriteria || validationErrors}
+                value={toDatePickerValue(
+                  dateType === 'actual'
+                    ? searchParams.actualEndDateFrom
+                    : searchParams.revisedEndDateFrom,
+                  dateField.minStartDate.toISOString().slice(0, 10)
+                )}
+              >
+                <DatePickerInput
+                  id={`${dateType}-end-from-input`}
+                  placeholder="yyyy/mm/dd"
+                  labelText={`${capitalizeFirstLetter(dateType)} end date from`}
+                  autoComplete="off"
+                />
+              </DatePicker>
+            </Column>
+            <Column md={2} lg={4}>
+              <DatePicker
+                datePickerType="single"
+                className="advanced-date-input"
+                dateFormat={DATE_FORMAT}
+                minDate={
+                  dateType === 'actual'
+                    ? searchParams.actualBeginDateTo ?? undefined
+                    : searchParams.revisedStartDateTo ?? undefined
+                }
+                onChange={(e: Array<Date>) => {
+                  handleAdvDateChange(e, dateType as 'actual' | 'revised', 'EndDate', 'To');
+                }}
+                value={toDatePickerValue(
+                  dateType === 'actual'
+                    ? searchParams.actualEndDateTo
+                    : searchParams.revisedEndDateTo,
+                  dateField.maxEndDate.toISOString().slice(0, 10)
+                )}
+              >
+                <DatePickerInput
+                  id={`${dateType}-end-to-input`}
+                  placeholder="yyyy/mm/dd"
+                  labelText={`${capitalizeFirstLetter(dateType)} end date to`}
+                  autoComplete="off"
+                />
+              </DatePicker>
+            </Column>
+          </Row>
+        ))
+      }
+      <Row>
+        <Column md={2} lg={4}>
+          <CheckboxGroup
+            className="germ-tray-status"
+            legendText="Germ tray assignment status"
+            orientation="horizontal"
           >
-            Save search criteria
-          </Button>
-          <Button
-            size="md"
-            kind="tertiary"
-            onClick={clearFilters}
+            <Checkbox
+              id="germ-tray-assigned"
+              labelText="Assigned"
+              checked={searchParams.germTrayAssignment === -1}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleCheckboxGroupsChange(e, 'germTrayAssignment')}
+            />
+            <Checkbox
+              id="germ-tray-unassigned"
+              labelText="Unassigned"
+              checked={searchParams.germTrayAssignment === 0}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleCheckboxGroupsChange(e, 'germTrayAssignment')}
+            />
+          </CheckboxGroup>
+        </Column>
+        <Column md={2} lg={4}>
+          <CheckboxGroup
+            className="completion-status"
+            legendText="Completion status"
+            orientation="horizontal"
           >
-            Clear filters
-          </Button>
-        </Row>
-      </FlexGrid>
-    </div>
+            <Checkbox
+              id="completion-complete"
+              labelText="Complete"
+              checked={searchParams.completeStatus === -1}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleCheckboxGroupsChange(e, 'completeStatus')}
+            />
+            <Checkbox
+              id="completion-incomplete"
+              labelText="Incomplete"
+              checked={searchParams.completeStatus === 0}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleCheckboxGroupsChange(e, 'completeStatus')}
+            />
+          </CheckboxGroup>
+        </Column>
+        <Column md={2} lg={4}>
+          <CheckboxGroup
+            className="accepted-status"
+            legendText="Accepted status"
+            orientation="horizontal"
+          >
+            <Checkbox
+              id="acception-accepted"
+              labelText="Accepted"
+              checked={searchParams.acceptanceStatus === -1}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleCheckboxGroupsChange(e, 'acceptanceStatus')}
+            />
+            <Checkbox
+              id="acception-unaccepted"
+              labelText="Unaccepted"
+              checked={searchParams.acceptanceStatus === 0}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleCheckboxGroupsChange(e, 'acceptanceStatus')}
+            />
+          </CheckboxGroup>
+        </Column>
+        <Column md={2} lg={4}>
+          <CheckboxGroup
+            className="seed-class"
+            legendText="Seed class"
+            orientation="horizontal"
+          >
+            <Checkbox
+              id="seed-class-a"
+              labelText="A class"
+              checked={searchParams.seedlotClass === 'A'}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleCheckboxGroupsChange(e, 'seedlotClass')}
+            />
+            <Checkbox
+              id="seed-class-b"
+              labelText="B class"
+              checked={searchParams.seedlotClass === 'B'}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => handleCheckboxGroupsChange(e, 'seedlotClass')}
+            />
+          </CheckboxGroup>
+        </Column>
+      </Row>
+    </SearchFilterPopover>
   );
 };
 

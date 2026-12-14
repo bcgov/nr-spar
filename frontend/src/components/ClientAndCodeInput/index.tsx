@@ -26,7 +26,7 @@ import './styles.scss';
 const ClientAndCodeInput = ({
   checkboxId, clientInput, locationCodeInput, textConfig, defaultClientNumber,
   defaultLocCode, setClientAndCode, readOnly, showCheckbox, maxInputColSize,
-  checkBoxInput
+  checkBoxInput, allowEmpty = false, modalLabel = 'Register A-Class Seedlot'
 }: ClientAndCodeInputProps) => {
   const getIsDefaultVal = () => (
     checkBoxInput === undefined
@@ -276,6 +276,10 @@ const ClientAndCodeInput = ({
   };
 
   const handleAgencyBlur = (value: string) => {
+    const emptiedClient = allowEmpty && !value
+      ? { ...clientInput, value: '', isInvalid: false }
+      : clientInput;
+
     if (!value && locationCodeInput.value) {
       setShowClientValidationStatus(false);
       setShowLocCodeValidationStatus(false);
@@ -284,7 +288,13 @@ const ClientAndCodeInput = ({
         isInvalid: true
       };
       setInvalidLocationMessage(supportTexts.locationCode.invalidEmptyAgency);
-      setClientAndCode(clientInput, updatedLocationCode);
+      setClientAndCode(emptiedClient, updatedLocationCode);
+      return;
+    }
+
+    if (!value && allowEmpty) {
+      setShowClientValidationStatus(false);
+      setClientAndCode(emptiedClient, locationCodeInput);
       return;
     }
 
@@ -307,6 +317,12 @@ const ClientAndCodeInput = ({
       value: formattedCode,
       isInvalid: false
     };
+
+    if (!formattedCode && allowEmpty) {
+      setShowLocCodeValidationStatus(false);
+      setClientAndCode(clientInput, updatedLocationCode);
+      return;
+    }
 
     const isInRange = validator.isInt(formattedCode, { min: 0, max: 99 });
 
@@ -481,7 +497,7 @@ const ClientAndCodeInput = ({
                   {' '}
                   <ClientSearchModal
                     linkText="click here."
-                    modalLabel="Register A-Class Seedlot"
+                    modalLabel={modalLabel}
                     aria-label="find the client input information"
                     applySelectedClient={(client: ForestClientSearchType) => {
                       const selectedClient: StringInputType = {

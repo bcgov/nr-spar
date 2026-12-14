@@ -3,7 +3,7 @@ import React from 'react';
 import { type MRT_ColumnDef, MRT_Cell } from 'material-react-table';
 import { Tag } from '@carbon/react';
 import { TestingSearchResponseType } from '../../../../../../types/consep/TestingSearchType';
-import { formatDateCell } from '../../constants';
+import { formatDateCell } from '../../../../../../utils/ConsepSearchUtils';
 
 export const getTestHistoryTableColumns = (): MRT_ColumnDef<TestingSearchResponseType>[] => [
   {

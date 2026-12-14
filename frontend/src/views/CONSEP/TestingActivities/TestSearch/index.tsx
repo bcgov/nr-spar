@@ -4,7 +4,6 @@ import React, {
   useState,
   useEffect
 } from 'react';
-import axios from 'axios';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   FlexGrid,
@@ -15,90 +14,61 @@ import {
   Button,
   TextInput,
   InlineNotification,
-  FilterableMultiSelect,
-  Tag
+  FilterableMultiSelect
 } from '@carbon/react';
 import { Search, Filter } from '@carbon/icons-react';
-// eslint-disable-next-line import-x/no-unresolved
-import { mkConfig, generateCsv, download } from 'export-to-csv';
 
 import Breadcrumbs from '../../../../components/Breadcrumbs';
 import PageTitle from '../../../../components/PageTitle';
-import {
-  searchErrorMessage,
-  searchTestingActivities
-} from '../../../../api-service/consep/searchTestingActivitiesAPI';
+import SearchFilterTags from '../../../../components/CONSEP/SearchFilterTags';
+import SearchTablePlaceholder from '../../../../components/CONSEP/SearchTablePlaceholder';
+import { searchErrorMessage } from '../../../../api-service/searchAPI';
+import { searchTestingActivities } from '../../../../api-service/consep/searchTestingActivitiesAPI';
 import { getTestTypeCodes, getActivityIds } from '../../../../api-service/consep/testCodesAPI';
-import { getSearchCriteria, setSearchCriteria } from '../../../../api-service/consep/searchCriteriaAPI';
+import useSavedSearchCriteria from '../../../../hooks/useSavedSearchCriteria';
 import type {
   TestingSearchResponseType,
   PaginatedTestingSearchResponseType,
-  PaginationInfoType,
   TestCodeType,
   ActivityIdType
 } from '../../../../types/consep/TestingSearchType';
-import TestListTable from './TestListTable';
-import TablePlaceholder from './TablePlaceholder';
-import AdvancedFilters from './AdvancedFilter';
+import type { PaginationInfoType, Sorting } from '../../../../types/SearchTypes';
 import {
   DATE_FORMAT,
+  dateField,
+  exportSearchResultsCsv,
+  hasValidationErrors,
+  initialErrorValue,
+  padSeedlotNumber,
+  toDate,
+  updateSearchParams
+} from '../../../../utils/ConsepSearchUtils';
+import TestListTable from './TestListTable';
+import AdvancedFilters from './AdvancedFilter';
+import {
   testSearchCrumbs,
   iniActSearchValidation,
   errorMessages,
-  dateField,
   formatExportData,
   columnVisibilityLocalStorageKey,
   ADV_FILTER_KEYS,
   ADV_FILTER_LABELS,
   ADV_FILTER_STATUS_MAPS,
-  initialErrorValue,
   isFamilyLot,
-  TESTING_ACTIVITIES_SEARCH_PAGE_ID,
-  hasValidationErrors
+  TESTING_ACTIVITIES_SEARCH_PAGE_ID
 } from './constants';
 import { THREE_HALF_HOURS, THREE_HOURS } from '../../../../config/TimeUnits';
 import {
   ActivitySearchRequest,
   ActivitySearchValidation,
-  Sorting,
-  ExportMutationVariables,
-  VisibilityConfig
+  ExportMutationVariables
 } from './definitions';
+import '../../../../styles/consep-search.scss';
 import './styles.scss';
 
-const csvConfig = mkConfig({
-  fieldSeparator: ',',
-  decimalSeparator: '.',
-  useKeysAsHeaders: true,
-  filename: `Testing_Activity_Search_${new Date().toISOString().split('T')[0]}`
-});
 const MAX_LOT_NUMBERS = 5;
 const VALIDATION_ERROR_MESSAGE = 'Errors must be fixed before searching or saving search criteria.';
-const toDate = (value?: string) => (value ? new Date(`${value}T00:00:00`) : undefined);
 const parseLotInput = (input: string) => input.split(/[\s,]+/).filter(Boolean);
-type SaveCriteriaMutationVariables = {
-  criteria: ActivitySearchRequest;
-  showSuccessAlert?: boolean;
-};
-
-const getErrorMessage = (error: unknown) => {
-  if (axios.isAxiosError(error)) {
-    const responseData = error.response?.data as { message?: unknown } | undefined;
-    if (typeof responseData?.message === 'string' && responseData.message) {
-      return responseData.message;
-    }
-  }
-
-  if (error instanceof Error && error.message) {
-    return error.message;
-  }
-
-  if (typeof error === 'string' && error) {
-    return error;
-  }
-
-  return 'Unknown error';
-};
 
 const TestSearch = () => {
   const [hasSearched, setHasSearched] = useState(false);
@@ -110,7 +80,6 @@ const TestSearch = () => {
   );
   const [openAdvSearch, setOpenAdvSearch] = useState(false);
   const advSearchRef = useRef<HTMLButtonElement>(null);
-  const [showFilterTags, setShowFilterTags] = useState(true);
   const [searchResults, setSearchResults] = useState<TestingSearchResponseType[]>([]);
   const [paginationInfo, setPaginationInfo] = useState<PaginationInfoType>({
     totalElements: 0,
@@ -156,19 +125,6 @@ const TestSearch = () => {
     if (alert) {
       setAlert(null);
     }
-  };
-
-  const padSeedlotNumber = (value: string): string => {
-    if (/^f/i.test(value)) {
-      return value;
-    }
-
-    // Seedlot must be numeric
-    if (!/^\d+$/.test(value)) {
-      return value;
-    }
-
-    return value.padStart(5, '0');
   };
 
   const getPaddedLotNumbers = () => parseLotInput(lotInput).map(padSeedlotNumber);
@@ -244,30 +200,12 @@ const TestSearch = () => {
     ) => searchTestingActivities(filter, sortBy, sortDirection, true, 0, 0),
 
     onSuccess: (data: PaginatedTestingSearchResponseType) => {
-      const visibilityConfig: VisibilityConfig = JSON.parse(
-        localStorage.getItem(columnVisibilityLocalStorageKey) || '{}'
+      exportSearchResultsCsv(
+        data.content,
+        formatExportData,
+        columnVisibilityLocalStorageKey,
+        'Testing_Activity_Search'
       );
-
-      const isVisible = (key: string) => visibilityConfig[key] !== false;
-
-      const formattedContent = data.content.map((row: TestingSearchResponseType) => {
-        const out: Record<string, string | number | null> = {};
-        (
-          Object.entries(formatExportData) as Array<
-            [
-              keyof typeof formatExportData,
-              (typeof formatExportData)[keyof typeof formatExportData]
-            ]
-          >
-        ).forEach(([key, cfg]) => {
-          if (!isVisible(String(key))) return;
-          out[cfg.header] = cfg.value(row);
-        });
-        return out;
-      });
-
-      const csv = generateCsv(csvConfig)(formattedContent);
-      download(csvConfig)(csv);
     },
     onError: (error: unknown) => {
       const message = searchErrorMessage(error) ?? 'Unknown error';
@@ -300,17 +238,34 @@ const TestSearch = () => {
     });
   };
 
-  const savedCriteriaHydratedRef = useRef(false);
-  const hasUserEditedRef = useRef(false);
   const multiSelectHydratedRef = useRef({ testTypes: false, activityIds: false });
 
-  const savedCriteriaQuery = useQuery({
-    queryKey: ['search-criteria', TESTING_ACTIVITIES_SEARCH_PAGE_ID],
-    queryFn: () => getSearchCriteria(TESTING_ACTIVITIES_SEARCH_PAGE_ID),
-    staleTime: 0,
-    retry: false,
-    refetchOnWindowFocus: false
+  const savedCriteria = useSavedSearchCriteria<ActivitySearchRequest>({
+    pageId: TESTING_ACTIVITIES_SEARCH_PAGE_ID,
+    onLoad: (saved) => {
+      setSearchParams(saved);
+
+      if (Array.isArray(saved.lotNumbers) && saved.lotNumbers.length > 0) {
+        setLotInput(saved.lotNumbers.slice(0, MAX_LOT_NUMBERS).join(', '));
+      }
+      // Multi-selects are remounted in the effects below, once their option
+      // lists are loaded — otherwise FilterableMultiSelect's initialSelectedItems
+      // would resolve against an empty items array.
+    },
+    onSaved: () => setAlert({ status: 'success', message: 'Search criteria saved.' }),
+    onSaveError: (message) => setAlert({ status: 'error', message })
   });
+
+  const { isHydrated: isSavedCriteriaHydrated } = savedCriteria;
+
+  useEffect(() => {
+    if (savedCriteria.loadError) {
+      setAlert({
+        status: 'error',
+        message: savedCriteria.loadError
+      });
+    }
+  }, [savedCriteria.loadError]);
 
   const testTypeQuery = useQuery({
     queryKey: ['test-type-codes'],
@@ -329,81 +284,24 @@ const TestSearch = () => {
   });
 
   useEffect(() => {
-    if (savedCriteriaHydratedRef.current) return;
-    if (!savedCriteriaQuery.isSuccess) return;
-
-    // Mark hydration as complete on the first successful response, even if the
-    // payload is empty, so a later refetch (e.g. on reconnect) does not re-run
-    // hydration after the user has started editing.
-    savedCriteriaHydratedRef.current = true;
-    if (hasUserEditedRef.current) return;
-
-    const saved = savedCriteriaQuery.data?.criteriaJson as ActivitySearchRequest | undefined;
-    if (!saved || Object.keys(saved).length === 0) return;
-
-    setSearchParams(saved);
-
-    if (Array.isArray(saved.lotNumbers) && saved.lotNumbers.length > 0) {
-      setLotInput(saved.lotNumbers.slice(0, MAX_LOT_NUMBERS).join(', '));
-    }
-    // Multi-selects are remounted in the effects below, once their option
-    // lists are loaded — otherwise FilterableMultiSelect's initialSelectedItems
-    // would resolve against an empty items array.
-  }, [savedCriteriaQuery.isSuccess, savedCriteriaQuery.data]);
-
-  useEffect(() => {
     if (multiSelectHydratedRef.current.testTypes) return;
-    if (!savedCriteriaHydratedRef.current) return;
+    if (!isSavedCriteriaHydrated()) return;
     if (!testTypeQuery.isSuccess) return;
     if (!searchParams.testTypes?.length) return;
 
     multiSelectHydratedRef.current.testTypes = true;
     setMultiSelectResetKeys((prev) => ({ ...prev, testTypes: prev.testTypes + 1 }));
-  }, [testTypeQuery.isSuccess, searchParams.testTypes]);
+  }, [testTypeQuery.isSuccess, searchParams.testTypes, isSavedCriteriaHydrated]);
 
   useEffect(() => {
     if (multiSelectHydratedRef.current.activityIds) return;
-    if (!savedCriteriaHydratedRef.current) return;
+    if (!isSavedCriteriaHydrated()) return;
     if (!activityIdQuery.isSuccess) return;
     if (!searchParams.activityIds?.length) return;
 
     multiSelectHydratedRef.current.activityIds = true;
     setMultiSelectResetKeys((prev) => ({ ...prev, activityIds: prev.activityIds + 1 }));
-  }, [activityIdQuery.isSuccess, searchParams.activityIds]);
-
-  useEffect(() => {
-    if (savedCriteriaQuery.error) {
-      const message = getErrorMessage(savedCriteriaQuery.error);
-      setAlert({
-        status: 'error',
-        message: `Failed to load saved search criteria: ${message}`
-      });
-    }
-  }, [savedCriteriaQuery.error]);
-
-  const saveCriteriaMutation = useMutation({
-    mutationFn: ({ criteria }: SaveCriteriaMutationVariables) => (
-      setSearchCriteria(
-        TESTING_ACTIVITIES_SEARCH_PAGE_ID,
-        criteria as Record<string, unknown>
-      )
-    ),
-    onSuccess: (_data: unknown, variables: SaveCriteriaMutationVariables) => {
-      if (variables.showSuccessAlert) {
-        setAlert({
-          status: 'success',
-          message: 'Search criteria saved.'
-        });
-      }
-    },
-    onError: (error: unknown) => {
-      const message = getErrorMessage(error);
-      setAlert({
-        status: 'error',
-        message: `Failed to save search criteria: ${message}`
-      });
-    }
-  });
+  }, [activityIdQuery.isSuccess, searchParams.activityIds, isSavedCriteriaHydrated]);
 
   useEffect(() => {
     if (testTypeQuery.error) {
@@ -461,25 +359,7 @@ const TestSearch = () => {
     );
   };
 
-  const updateSearchParams = <K extends keyof ActivitySearchRequest>(
-    prev: ActivitySearchRequest,
-    key: K,
-    value: ActivitySearchRequest[K] | null
-  ) => {
-    const updated = { ...prev };
-
-    if (value != null) {
-      updated[key] = value;
-    } else {
-      delete updated[key];
-    }
-
-    return updated;
-  };
-
-  const markUserEdited = () => {
-    hasUserEditedRef.current = true;
-  };
+  const { markUserEdited } = savedCriteria;
 
   const setUserEditedSearchParams: React.Dispatch<React.SetStateAction<ActivitySearchRequest>> = (
     value
@@ -498,10 +378,7 @@ const TestSearch = () => {
       return;
     }
 
-    saveCriteriaMutation.mutate({
-      criteria: buildSearchCriteria(),
-      showSuccessAlert: true
-    });
+    savedCriteria.saveCriteria(buildSearchCriteria());
   };
 
   const validateLotNumbers = (lots: string[]) => {
@@ -719,14 +596,12 @@ const TestSearch = () => {
   });
 
   const firstLotError = validateSearch.lotNumbers.find((lot) => lot.error);
-  const hasFilterTags = primaryFilterTags.length > 0 || advancedFilterTags.length > 0;
   const hasSearchCriteria = Object.keys(searchParams).length > 0;
 
   const handleClearFilters = () => {
     markUserEdited();
     setSearchParams({});
     setLotInput('');
-    setShowFilterTags(true);
     setValidateSearch(iniActSearchValidation);
     setMultiSelectResetKeys((prev) => ({
       testTypes: prev.testTypes + 1,
@@ -762,9 +637,9 @@ const TestSearch = () => {
   };
 
   return (
-    <div className="consep-test-search-content">
+    <div className="consep-search-content consep-test-search-content">
       <FlexGrid className="consep-test-search-content">
-        <Row className="consep-test-search-breadcrumb">
+        <Row className="consep-search-breadcrumb">
           <Column>
             <Breadcrumbs crumbs={testSearchCrumbs} />
           </Column>
@@ -797,7 +672,7 @@ const TestSearch = () => {
           </Row>
 
           {showFilters && (
-            <Row id="testing-activity-filters" className="consep-test-search-filters">
+            <Row id="testing-activity-filters" className="consep-search-filters consep-test-search-filters">
               <Column className="filters-row">
                 <TextInput
                   id="lot-input"
@@ -856,7 +731,7 @@ const TestSearch = () => {
                 />
                 <DatePicker
                   datePickerType="single"
-                  className="withdrawal-date-input"
+                  className="search-date-input"
                   dateFormat={DATE_FORMAT}
                   onChange={(dates: Date[]) => {
                     handleWithdrawalDateChange(dates, 'start');
@@ -883,7 +758,7 @@ const TestSearch = () => {
                 </DatePicker>
                 <DatePicker
                   datePickerType="single"
-                  className="withdrawal-date-input"
+                  className="search-date-input"
                   dateFormat={DATE_FORMAT}
                   onChange={(dates: Date[]) => {
                     handleWithdrawalDateChange(dates, 'end');
@@ -938,71 +813,43 @@ const TestSearch = () => {
                   onClose={() => setOpenAdvSearch(false)}
                   anchorRef={advSearchRef}
                   onSaveCriteria={handleSaveCriteria}
-                  isSavingCriteria={saveCriteriaMutation.isPending}
+                  isSavingCriteria={savedCriteria.isSavingCriteria}
                 />
               )}
             </Row>
           )}
-          <Row className="consep-test-search-advanced-filter-tags">
-            <Column>
-              {showFilterTags && primaryFilterTags.map((tag) => (
-                <Tag
-                  key={`${tag.field}-${tag.value}`}
-                  type="blue"
-                  filter
-                  onClose={() => handlePrimaryTagClose(tag.field, tag.value)}
-                >
-                  {tag.label}
-                  {': '}
-                  {tag.value}
-                </Tag>
-              ))}
-              {showFilterTags && advancedFilterTags.map((tag) => (
-                <Tag
-                  key={String(tag.key)}
-                  type="blue"
-                  filter
-                  onClose={() => {
-                    markUserEdited();
-                    setSearchParams((prev) => {
-                      const updated = { ...prev };
-                      delete updated[tag.key];
-                      return updated;
-                    });
-                    // Reset validation for requestId, requestYear, orchardId
-                    if (['requestId', 'requestYear', 'orchardId'].includes(tag.key)) {
-                      setValidateSearch((prev) => ({
-                        ...prev,
-                        [tag.key]: initialErrorValue
-                      }));
-                    }
-                  }}
-                >
-                  {tag.label}
-                  {': '}
-                  {tag.value}
-                </Tag>
-              ))}
-              {(hasSearchCriteria || !showFilterTags) && (
-                <span className="filter-tags-actions">
-                  {hasSearchCriteria && (
-                    <Button kind="ghost" size="sm" onClick={handleClearFilters}>
-                      Clear filters
-                    </Button>
-                  )}
-                  {(hasFilterTags || !showFilterTags) && (
-                    <Button
-                      kind="ghost"
-                      size="sm"
-                      onClick={() => setShowFilterTags((prev) => !prev)}
-                    >
-                      {showFilterTags ? 'Hide filters' : 'Show filters'}
-                    </Button>
-                  )}
-                </span>
-              )}
-            </Column>
-          </Row>
+          <SearchFilterTags
+            tags={[
+              ...primaryFilterTags.map((tag) => ({
+                key: `${tag.field}-${tag.value}`,
+                label: tag.label,
+                value: tag.value,
+                onClose: () => handlePrimaryTagClose(tag.field, tag.value)
+              })),
+              ...advancedFilterTags.map((tag) => ({
+                key: String(tag.key),
+                label: tag.label ?? '',
+                value: tag.value,
+                onClose: () => {
+                  markUserEdited();
+                  setSearchParams((prev) => {
+                    const updated = { ...prev };
+                    delete updated[tag.key];
+                    return updated;
+                  });
+                  // Reset validation for requestId, requestYear, orchardId
+                  if (['requestId', 'requestYear', 'orchardId'].includes(tag.key)) {
+                    setValidateSearch((prev) => ({
+                      ...prev,
+                      [tag.key]: initialErrorValue
+                    }));
+                  }
+                }
+              }))
+            ]}
+            hasSearchCriteria={hasSearchCriteria}
+            onClearFilters={handleClearFilters}
+          />
         </form>
       </FlexGrid>
       <FlexGrid>
@@ -1048,7 +895,15 @@ const TestSearch = () => {
           onSortingChange={handleSortingChange}
         />
       ) : (
-        <TablePlaceholder />
+        <SearchTablePlaceholder
+          description={(
+            <>
+              At least one criteria must be entered to start the search:
+              <br />
+              Seed or family lot numbers, test type, withdrawal date or any criteria under filters
+            </>
+          )}
+        />
       )}
     </div>
   );

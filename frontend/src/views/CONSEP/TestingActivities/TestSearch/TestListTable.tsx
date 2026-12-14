@@ -1,31 +1,26 @@
-import React, { useRef, useState, useMemo } from 'react';
-import { type MRT_RowSelectionState, type MRT_TableInstance } from 'material-react-table';
-import {
-  Row, Column, Button, Modal, Tooltip
-} from '@carbon/react';
+import React, { useState, useMemo } from 'react';
+import { type MRT_RowSelectionState } from 'material-react-table';
+import { Modal } from '@carbon/react';
 import * as Icons from '@carbon/icons-react';
 
-import GenericTable from '../../../../components/GenericTable';
-import ShowHideColumnControl from './ToolbarControls/ShowHideColumnControl';
+import SearchResultTable, { type SearchTableAction } from '../../../../components/CONSEP/SearchResultTable';
 import TestHistory from './ToolbarControls/TestHistory';
 import AddActivity from './ToolbarControls/AddActivity';
 import CreateGermTray from './ToolbarControls/CreateGermTray';
 import { getTestingActivityListColumns, columnVisibilityLocalStorageKey, isFamilyLot } from './constants';
 
-import type {
-  TestingSearchResponseType,
-  PaginationInfoType
-} from '../../../../types/consep/TestingSearchType';
+import type { TestingSearchResponseType } from '../../../../types/consep/TestingSearchType';
+import type { PaginationInfoType, Sorting } from '../../../../types/SearchTypes';
 
 type TestListTableProp = {
   data: TestingSearchResponseType[];
   onAddActivitySuccess?: ((newActivity: TestingSearchResponseType) => void);
   paginationInfo: PaginationInfoType;
-  sorting?: { id: string; desc: boolean }[];
+  sorting?: Sorting[];
   onExportData: () => void;
   isLoading?: boolean;
   onPageChange?: (pageIndex: number, pageSize: number) => void;
-  onSortingChange?: (sorting: { id: string; desc: boolean }[]) => void;
+  onSortingChange?: (sorting: Sorting[]) => void;
 };
 
 const TestListTable = ({
@@ -38,7 +33,6 @@ const TestListTable = ({
   onSortingChange,
   sorting
 }: TestListTableProp) => {
-  const tableBodyRef = useRef<HTMLTableSectionElement>(null);
   const [rowSelection, setRowSelection] = useState<MRT_RowSelectionState>({});
   const [prevData, setPrevData] = useState(data);
   const [showTestHistory, setShowTestHistory] = useState(false);
@@ -62,54 +56,9 @@ const TestListTable = ({
     return `${isFamilyLot(lot) ? 'Familylot' : 'Seedlot'} ${lot}: ${suffix}`;
   };
 
-  const actions = [
-    {
-      label: 'Results',
-      type: 'tertiary',
-      action: () => {}
-    },
-    {
-      label: 'Observations',
-      type: 'tertiary',
-      action: () => {}
-    },
-    {
-      label: 'Test history',
-      type: 'tertiary',
-      action: () => setShowTestHistory(true)
-    },
-    {
-      label: 'Add activity',
-      type: 'tertiary',
-      action: () => setShowAddActivity(true)
-    },
-    {
-      label: 'Create germ tray',
-      type: 'tertiary',
-      action: () => setShowCreateGermTray(true)
-    },
-    {
-      label: 'Export Data',
-      icon: (
-        <Icons.DocumentExport size={16} className="concep-test-search-table-toolbar-button-icon" />
-      ),
-      type: 'primary',
-      action: () => onExportData()
-    },
-    {
-      label: 'Filters',
-      icon: <Icons.Filter size={16} className="concep-test-search-table-toolbar-button-icon" />,
-      type: 'primary',
-      action: () => {}
-    }
-  ];
-
-  const getCreateGermTrayDisabledState = () => {
+  const getCreateGermTrayDisabledReason = () => {
     if (selectedRows.length === 0) {
-      return {
-        disabled: true,
-        reason: 'Select one or more seedlots to create a germinator tray.'
-      };
+      return 'Select one or more seedlots to create a germinator tray.';
     }
 
     const today = new Date();
@@ -131,16 +80,70 @@ const TestListTable = ({
     );
 
     if (hasInvalidRow) {
-      return {
-        disabled: true,
-        reason: 'Could not create germinator tray. Possible reasons: '
+      return 'Could not create germinator tray. Possible reasons: '
         + 'Seed has not been withdrawn, not all tests are germination tests, '
-        + 'and/or a germinator tray ID is already assigned.'
-      };
+        + 'and/or a germinator tray ID is already assigned.';
     }
 
-    return { disabled: false, reason: '' };
+    return undefined;
   };
+
+  const singleRowDisabledReason = (() => {
+    if (selectedRows.length === 1) return undefined;
+    return selectedRows.length === 0
+      ? 'Select one seedlot to view its test history or add activity.'
+      : 'You can only view test history or add activity for one seedlot at a time.';
+  })();
+
+  const createGermTrayDisabledReason = getCreateGermTrayDisabledReason();
+
+  const actions: SearchTableAction[] = [
+    {
+      label: 'Results',
+      kind: 'tertiary',
+      onClick: () => {}
+    },
+    {
+      label: 'Observations',
+      kind: 'tertiary',
+      onClick: () => {}
+    },
+    {
+      label: 'Test history',
+      kind: 'tertiary',
+      onClick: () => setShowTestHistory(true),
+      disabledReason: singleRowDisabledReason
+    },
+    {
+      label: 'Add activity',
+      kind: 'tertiary',
+      onClick: () => setShowAddActivity(true),
+      disabledReason: singleRowDisabledReason
+    },
+    {
+      label: 'Create germ tray',
+      kind: 'tertiary',
+      onClick: () => setShowCreateGermTray(true),
+      disabledReason: createGermTrayDisabledReason,
+      tooltipClassName: selectedRows.length > 0 && createGermTrayDisabledReason
+        ? 'concep-test-search-create-germ-tray-tooltip'
+        : ''
+    },
+    {
+      label: 'Export Data',
+      icon: (
+        <Icons.DocumentExport size={16} className="consep-search-table-toolbar-button-icon" />
+      ),
+      kind: 'primary',
+      onClick: () => onExportData()
+    },
+    {
+      label: 'Filters',
+      icon: <Icons.Filter size={16} className="consep-search-table-toolbar-button-icon" />,
+      kind: 'primary',
+      onClick: () => {}
+    }
+  ];
 
   return (
     <div className="concep-test-search-table-container">
@@ -197,105 +200,20 @@ const TestListTable = ({
           />
         )}
       </Modal>
-      <Row className="concep-test-search-table">
-        <GenericTable
-          columns={getTestingActivityListColumns()}
-          data={data}
-          enablePagination
-          manualPagination
-          pageIndex={paginationInfo.pageNumber}
-          pageSize={paginationInfo.pageSize}
-          rowCount={paginationInfo.totalElements}
-          onPaginationChange={onPageChange}
-          enableRowSelection
-          rowSelection={rowSelection}
-          onRowSelectionChange={setRowSelection}
-          enableColumnPinning
-          enableColumnResizing
-          enableSorting
-          manualSorting
-          enableStickyHeader
-          sorting={sorting}
-          onSortingChange={onSortingChange}
-          isLoading={isLoading}
-          tableBodyRef={tableBodyRef}
-          hideToolbar={false}
-          initialState={{
-            columnVisibility: JSON.parse(
-              localStorage.getItem(columnVisibilityLocalStorageKey) || '{}'
-            ),
-            columnPinning: {
-              left: ['mrt-row-select', 'seedlotDisplay', 'requestItem']
-            },
-            columnSizing: { 'mrt-row-select': 30 }
-          }}
-          renderTopToolbarCustomActions={() => (
-            <div className="concep-test-search-table-title">{`Total search result: ${paginationInfo.totalElements}`}</div>
-          )}
-          renderToolbarInternalActions={({ table }) => {
-            const createTrayState = getCreateGermTrayDisabledState();
-            const isActionButtonsEnabled = selectedRows.length === 1;
-            const disabledReason = selectedRows.length === 0
-              ? 'Select one seedlot to view its test history or add activity.'
-              : 'You can only view test history or add activity for one seedlot at a time.';
-
-            return (
-              <Column>
-                {actions.map(({
-                  label, icon, action, type
-                }) => {
-                  const button = (
-                    <Button
-                      key={label}
-                      onClick={action}
-                      kind={type}
-                      aria-label={label}
-                      size="md"
-                      className="concep-test-search-table-toolbar-button"
-                      disabled={
-                        ((label === 'Test history' || label === 'Add activity') && !isActionButtonsEnabled)
-                        || (label === 'Create germ tray' && createTrayState.disabled)
-                      }
-                    >
-                      {label}
-                      {icon}
-                    </Button>
-                  );
-
-                  if (label === 'Create germ tray' && createTrayState.disabled) {
-                    return (
-                      <Tooltip
-                        key={label}
-                        label={createTrayState.reason}
-                        align="right"
-                        className={
-                          selectedRows.length > 0 && createTrayState.disabled
-                            ? 'concep-test-search-create-germ-tray-tooltip'
-                            : ''
-                        }
-                      >
-                        <span>{button}</span>
-                      </Tooltip>
-                    );
-                  }
-                  if ((label === 'Test history' || label === 'Add activity') && !isActionButtonsEnabled) {
-                    return (
-                      <Tooltip key={label} label={disabledReason} align="right">
-                        <span>{button}</span>
-                      </Tooltip>
-                    );
-                  }
-                  return button;
-                })}
-                <ShowHideColumnControl
-                  table={table as MRT_TableInstance<TestingSearchResponseType>}
-                  columnVisibilityLocalStorageKey={columnVisibilityLocalStorageKey}
-                />
-              </Column>
-            );
-          }}
-        />
-      </Row>
+      <SearchResultTable
+        columns={getTestingActivityListColumns()}
+        data={data}
+        paginationInfo={paginationInfo}
+        sorting={sorting}
+        isLoading={isLoading}
+        onPageChange={onPageChange}
+        onSortingChange={onSortingChange}
+        rowSelection={rowSelection}
+        onRowSelectionChange={setRowSelection}
+        columnVisibilityLocalStorageKey={columnVisibilityLocalStorageKey}
+        pinnedColumns={['seedlotDisplay', 'requestItem']}
+        actions={actions}
+      />
     </div>
   );
 };
