@@ -36,7 +36,6 @@ type ActivityResultProp = {
 const useReplicates = (
   riaKey: number,
   replicateType: TestingTypes,
-  updateReplicates: (replicatesList: ReplicateType[]) => void,
   setAlert: (isSuccess: boolean, message: string) => void,
   runActivityMutation: RunActivityMutation,
   requireReload: () => void
@@ -52,22 +51,21 @@ const useReplicates = (
         replicateType,
         'deleteSingleReplicate',
         { riaKey, replicateNumber, version }
-      )
-    ),
-    onSuccess: (data, replicateNumber) => {
-      if ((replicateType === 'moistureTest'
-        && (typeof data !== 'object' || data === null || !Array.isArray(data.replicatesList)))
-        || (replicateType === 'purityTest' && typeof data !== 'number')) {
-        requireReload();
-        setAlert(false, 'The updated replicates were not returned. Reload before editing again.');
-        return;
+      ),
+      (data, current) => {
+        if ((replicateType === 'moistureTest'
+          && (typeof data !== 'object' || data === null || !Array.isArray(data.replicatesList)))
+          || (replicateType === 'purityTest' && data !== replicateNumber)) {
+          requireReload();
+          throw new Error('The updated replicates were not returned. Reload before editing again.');
+        }
+        return typeof data === 'object' && data !== null
+          ? data.replicatesList
+          : current.filter((row) => row.replicateNumber !== replicateNumber);
       }
+    ),
+    onSuccess: () => {
       setAlert(true, 'Replicate deleted successfully');
-      const updatedList = typeof data === 'object' && data !== null
-        ? data.replicatesList
-        : replicatesList.filter((row) => row.replicateNumber !== replicateNumber);
-      setReplicatesList(updatedList);
-      updateReplicates(updatedList);
     },
     onError: (error) => {
       if (!isEditConflict(error)) {
@@ -110,7 +108,7 @@ const ActivityResult = ({
     setShowDeleteNotification,
     deleteReplicateMutation,
     syncWithInitialData
-  } = useReplicates(riaKey, replicateType, updateReplicates, setAlert, runActivityMutation, requireReload);
+  } = useReplicates(riaKey, replicateType, setAlert, runActivityMutation, requireReload);
 
   const replicatesListRef = useRef(replicatesList);
   replicatesListRef.current = replicatesList;
@@ -121,12 +119,11 @@ const ActivityResult = ({
         replicateType,
         'deleteMultipleReplicates',
         { riaKey, replicateNumbers, version }
-      )
+      ),
+      (_data, current) => current.filter((row) => !replicateNumbers.includes(row.replicateNumber))
     ),
     onSuccess: () => {
       setAlert(true, 'Replicates deleted successfully');
-      setReplicatesList([]);
-      updateReplicates([]);
     },
     onError: (error) => {
       if (!isEditConflict(error)) {

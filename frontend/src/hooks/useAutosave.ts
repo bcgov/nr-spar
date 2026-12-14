@@ -63,6 +63,8 @@ export type UseAutosaveResult<T> = {
   ) => Promise<{ saved: true; result: R } | { saved: false }>;
   cancel: () => void;
   markSaved: (value: T) => void;
+  /** Applies a persisted child mutation to live and saved snapshots without marking other edits saved. */
+  reconcileSaved: (update: (value: T) => T) => T;
 };
 
 const defaultIsEqual = <T>(a: T, b: T): boolean => JSON.stringify(a) === JSON.stringify(b);
@@ -254,6 +256,12 @@ function useAutosave<T, R = unknown>({
     failedRef.current = null;
   };
 
+  const reconcileSaved = (update: (value: T) => T): T => {
+    dataRef.current = update(dataRef.current);
+    savedRef.current = update(savedRef.current);
+    return dataRef.current;
+  };
+
   // A failure stops mattering once the data is back to what is saved: the edit was
   // reverted, or Reload replaced it (markSaved). Derived, so there is nothing to reset.
   // eslint-disable-next-line react-hooks/refs
@@ -271,7 +279,8 @@ function useAutosave<T, R = unknown>({
     flush: save,
     flushAndRunExclusive,
     cancel: clearTimers,
-    markSaved
+    markSaved,
+    reconcileSaved
   };
 }
 
