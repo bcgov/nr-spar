@@ -65,6 +65,7 @@ jobs:
     secrets: inherit
     uses: ./.github/workflows/.tests.yml
     with:
+      environment: test
       target: test
 
   zap_scan:

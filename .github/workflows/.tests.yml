@@ -7,6 +7,10 @@ on:
       # Nothing!  Just make sure `secrets: inherit` is set in the caller
 
       ### Typical / recommended
+      environment:
+        description: GitHub environment of the deployment under test; dev (PRs), test or prod
+        default: ""
+        type: string
       target:
         description: PR number, test or prod; defaults to PR number
         default: ${{ github.event.number }}
@@ -21,6 +25,8 @@ permissions: {}
 jobs:
   cypress:
     name: Cypress
+    # Same environment as the deployment, so the Keycloak variables match its realm.
+    environment: ${{ inputs.environment }}
     strategy:
       fail-fast: false
       matrix:
@@ -37,9 +43,9 @@ jobs:
       CYPRESS_LOGIN_SERVICE: ${{ vars.CYPRESS_LOGIN_SERVICE }}
       VITE_SERVER_URL: https://${{ github.event.repository.name }}-${{ inputs.target }}-backend.apps.silver.devops.gov.bc.ca
       VITE_ORACLE_SERVER_URL: https://nr-spar-${{ inputs.target }}-oracle-api.apps.silver.devops.gov.bc.ca
-      # Must match the backend under test; PR and test deployments both use the test realm.
-      VITE_KEYCLOAK_ISSUER: https://test.loginproxy.gov.bc.ca/auth/realms/standard
-      VITE_KEYCLOAK_CLIENT_ID: spar-seed-planning-and-registry-application-6734
+      # Must match the deployment under test.
+      VITE_KEYCLOAK_ISSUER: ${{ vars.KEYCLOAK_ISSUER_URI }}
+      VITE_KEYCLOAK_CLIENT_ID: ${{ vars.KEYCLOAK_CLIENT_ID }}
       VITE_ZONE: TEST
       CYPRESS_RECORD_KEY: ${{ secrets.CYPRESS_RECORD_KEY }}
     runs-on: ubuntu-26.04
