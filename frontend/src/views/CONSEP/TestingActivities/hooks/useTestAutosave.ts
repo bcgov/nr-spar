@@ -15,7 +15,8 @@ import { isDateRangeOrdered } from './dateRange';
 type Snapshot = { activityRecord: ActivityRecordType; replicates: ReplicateType[] };
 
 export type RunActivityMutation = <T>(
-  mutation: (version: ActivityVersion) => Promise<AxiosResponse<T>>
+  mutation: (version: ActivityVersion) => Promise<AxiosResponse<T>>,
+  reconcileReplicates?: (data: T, current: ReplicateType[]) => ReplicateType[]
 ) => Promise<T>;
 
 const toDate = (value?: string) => (value ? new Date(value) : null);
@@ -82,7 +83,7 @@ const useTestAutosave = (
   );
 
   const {
-    markSaved, flush, flushAndRunExclusive, status
+    markSaved, reconcileSaved, flush, flushAndRunExclusive, status
   } = useAutosave<Snapshot, AxiosResponse>({
     data,
     onSave: (snapshot) => {
@@ -133,7 +134,7 @@ const useTestAutosave = (
     setActivityRecord((prev) => ({ ...prev, ...edit }));
   };
 
-  const runActivityMutation: RunActivityMutation = async (mutation) => {
+  const runActivityMutation: RunActivityMutation = async (mutation, reconcileReplicates) => {
     if (mutationRunningRef.current) {
       throw new Error('Another edit is in progress. Try again when it finishes.');
     }
@@ -155,6 +156,13 @@ const useTestAutosave = (
           let version: string;
           try {
             version = readActivityVersion(response);
+            const reconciled = reconcileSaved((snapshot) => ({
+              activityRecord: { ...snapshot.activityRecord, updateTimestamp: version },
+              replicates: reconcileReplicates
+                ? reconcileReplicates(response.data, snapshot.replicates)
+                : snapshot.replicates
+            }));
+            setReplicates(reconciled.replicates);
           } catch (error) {
             versionRef.current = undefined;
             recordConflict();
