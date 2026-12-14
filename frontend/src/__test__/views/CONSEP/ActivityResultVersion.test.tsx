@@ -2,7 +2,9 @@ import React, { useEffect, useRef } from 'react';
 import '@testing-library/jest-dom/vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach, beforeEach, describe, expect, it, vi
+} from 'vitest';
 import ActivityResult from '../../../views/CONSEP/TestingActivities/ActivityResult';
 import useTestAutosave from '../../../views/CONSEP/TestingActivities/hooks/useTestAutosave';
 import { TestingTypes } from '../../../types/consep/TestingActivityType';
@@ -67,6 +69,70 @@ describe('ActivityResult mutation versions', () => {
     setAlert.mockReset();
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    { type: 'moistureTest' as const, bulk: false },
+    { type: 'purityTest' as const, bulk: false },
+    { type: 'moistureTest' as const, bulk: true }
+  ])('reconciles $type bulk=$bulk before a comment autosave waiting on DELETE', async ({ type, bulk }) => {
+    let finishDelete: (value: unknown) => void = () => {};
+    const remaining = bulk ? [] : [{
+      riaKey: 12,
+      replicateNumber: type === 'moistureTest' ? 1 : 2,
+      replicateAccInd: 1
+    }];
+    calls.mockImplementation((_type, operation) => {
+      if (operation === (bulk ? 'deleteMultipleReplicates' : 'deleteSingleReplicate')) {
+        return new Promise((resolve) => { finishDelete = resolve; });
+      }
+      if (operation === 'autosave') {
+        return Promise.resolve({ data: { updateTimestamp: '2025-01-01T10:02:00.222222' } });
+      }
+      throw new Error(`Unexpected operation: ${operation}`);
+    });
+    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const { unmount } = render(
+      <QueryClientProvider client={client}><Harness type={type} /></QueryClientProvider>
+    );
+    await waitFor(() => expect(screen.getByTestId('replicates')).toHaveTextContent('1,2'));
+    vi.useFakeTimers();
+    if (bulk) {
+      act(() => screen.getByRole('button', { name: 'Clear data' }).click());
+      act(() => screen.getByRole('button', { name: 'Clear', exact: true }).click());
+    } else {
+      act(() => removeReplicate(1));
+    }
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(calls).toHaveBeenCalledTimes(1);
+
+    act(() => screen.getByRole('button', { name: 'Edit comment' }).click());
+    await act(async () => { await vi.advanceTimersByTimeAsync(800); });
+    expect(calls).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      finishDelete({
+        data: bulk ? [1, 2] : type === 'moistureTest' ? { replicatesList: remaining } : 1,
+        headers: { 'x-activity-update-timestamp': '2025-01-01T10:01:00.111111' }
+      });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(calls).toHaveBeenCalledTimes(2);
+    expect(calls).toHaveBeenLastCalledWith(type, 'autosave', {
+      riaKey: '12',
+      payload: {
+        activity: { riaComment: 'changed', updateTimestamp: '2025-01-01T10:01:00.111111' },
+        replicates: remaining
+      }
+    });
+    expect(screen.getByTestId('conflict')).toHaveTextContent('false');
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(calls).toHaveBeenCalledTimes(2);
+    unmount();
+  });
+
   it('uses the returned version after a replicate deletion without recreating the row', async () => {
     calls.mockImplementation((_type, operation) => {
       if (operation === 'deleteSingleReplicate') {
@@ -115,7 +181,7 @@ describe('ActivityResult mutation versions', () => {
     act(() => removeReplicate(1));
     await waitFor(() => expect(screen.getByTestId('conflict')).toHaveTextContent('true'));
     expect(setAlert).toHaveBeenCalledWith(
-      false, 'The updated replicates were not returned. Reload before editing again.'
+      false, 'Failed to delete replicate: The updated replicates were not returned. Reload before editing again.'
     );
     expect(screen.getByTestId('replicates')).toHaveTextContent('1,2');
   });
