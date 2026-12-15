@@ -210,6 +210,27 @@ describe('GerminationContent', () => {
     ));
   });
 
+  it('locks edits while completion is in flight and unlocks after failure', async () => {
+    let rejectComplete: ((reason: Error) => void) | undefined;
+    patchMock.mockImplementationOnce((_riaKey: string, _payload: Record<string, unknown>) => (
+      new Promise((resolve, reject) => {
+        rejectComplete = reject;
+      })
+    ));
+    renderView();
+    await screen.findByText(/Germination test result/i);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Complete test' }));
+
+    await waitFor(() => expect(patchMock).toHaveBeenCalledTimes(1));
+    expect(screen.getByLabelText('Begin date')).toBeDisabled();
+    expect(screen.getByTestId('germ-date-trigger-1')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Complete test' })).toBeDisabled();
+
+    rejectComplete?.(new Error('completion failed'));
+    await waitFor(() => expect(screen.getByLabelText('Begin date')).toBeEnabled());
+  });
+
   it('Complete test out of tolerance asks first, and Cancel leaves it open (#2915)', async () => {
     // Rendered within tolerance; the reread Complete does finds Rep 1 out.
     vi.mocked(getGerminationTestHeader)
@@ -221,8 +242,10 @@ describe('GerminationContent', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Complete test' }));
     expect(await screen.findByText(/Replicate\(s\) #1 are out of tolerance/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Begin date')).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(patchMock).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByLabelText('Begin date')).toBeEnabled());
 
     fireEvent.click(screen.getByRole('button', { name: 'Complete test' }));
     await waitFor(() => expect(vi.mocked(getGerminationTestHeader)).toHaveBeenCalledTimes(3));

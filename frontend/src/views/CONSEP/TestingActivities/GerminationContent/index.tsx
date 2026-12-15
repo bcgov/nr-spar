@@ -102,6 +102,7 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
   const { isConflict, markConflict, clearConflict } = useActivityConflict();
   const [activityDates, setActivityDates] = useState<ActivityDatesType>({});
   const [confirmComplete, setConfirmComplete] = useState(false);
+  const [isCompleting, setIsCompleting] = useState(false);
   const markDatesSavedRef = useRef<(v: ActivityDatesType) => void>(() => {});
   const flushDatesRef = useRef<() => Promise<boolean>>(() => Promise.resolve(true));
 
@@ -202,7 +203,6 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
 
   const headerLoaded = !!headerQuery.data;
   const headerCategory = headerQuery.data?.testCategoryCd;
-  const headerDayZero = headerQuery.data?.dayZero;
   // Hydrate replicates: API rows or category defaults (AC4). Same
   // set-state-then-markSaved discipline as the slots effect.
   useEffect(() => {
@@ -226,7 +226,7 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
     // Only the header fields used here: Calc rewrites the cached header, and rerunning on that
     // would put back the stale cached replicates over an Accept box just changed (#2756).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [replicatesQuery.isFetched, replicatesQuery.data, headerLoaded, headerCategory, headerDayZero]);
+  }, [replicatesQuery.isFetched, replicatesQuery.data, headerLoaded, headerCategory]);
 
   // A begin-date save returns a new dayZero (#2756): renumber the count days so the table
   // shows them right away; the autosave then stores the corrected day numbers.
@@ -250,7 +250,7 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
   // (#2841, same rule as #2784).
   const isCompleted = !!header?.testCompleteInd;
   const isAccepted = !!header?.acceptResultInd;
-  const isEditable = !isCompleted && !isAccepted && !isConflict;
+  const isEditable = !isCompleted && !isAccepted && !isConflict && !isCompleting;
 
   // Falls back to the first dated day, which covers both "nothing selected yet"
   // (AC2: the screen opens showing a day's abnormals) and "the selected day's
@@ -455,11 +455,14 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
     }),
     onSuccess: (response) => {
       headerRef.current = response;
+      setHeader(response);
       queryClient.setQueryData(['germination-test-header', riaKey], response);
+      setIsCompleting(false);
       setAlert(null);
     },
     onError: (error) => {
       const axiosError = error as AxiosError<{ message?: string }>;
+      setIsCompleting(false);
       if (axiosError.response?.status === 409) {
         markConflict();
         return;
@@ -474,17 +477,20 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
   // Out of tolerance only warns (#2915): there is no override box any more (#2682), so a hard
   // block would leave such a test impossible to complete.
   const handleComplete = async () => {
+    setIsCompleting(true);
     if (
       Object.keys(validationErrors).length > 0
       || !(await flushDatesRef.current())
       || !(await flush())
     ) {
+      setIsCompleting(false);
       setAlert({ isSuccess: false, message: 'Fix the errors on this test before completing it.' });
       return;
     }
     // Reread: the tolerance is derived from the counts just saved.
     const result = await headerQuery.refetch();
     if (!result.data || result.isError) {
+      setIsCompleting(false);
       setAlert({ isSuccess: false, message: 'Could not reload the test before completing it.' });
       return;
     }
@@ -600,7 +606,7 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
       size: 'lg',
       icon: Calculator,
       // Recalculating stays open on a completed test; accepting locks it (#2756).
-      disabled: isAccepted || isConflict || calcMutation.isPending || acceptMutation.isPending,
+      disabled: isAccepted || isConflict || isCompleting || calcMutation.isPending || acceptMutation.isPending,
       action: handleCalculate
     },
     {
@@ -609,7 +615,7 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
       kind: 'tertiary',
       size: 'lg',
       icon: Checkmark,
-      disabled: isCompleted || isAccepted || isConflict || completeMutation.isPending
+      disabled: isCompleted || isAccepted || isConflict || isCompleting || completeMutation.isPending
         || calcMutation.isPending || acceptMutation.isPending,
       action: handleComplete
     },
@@ -622,7 +628,7 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
       icon: Humidity,
       // Same lock as Calc: it moves the test's dates, so not once accepted, nor while
       // a Calc or Accept toggle is still working from the current dates.
-      disabled: isAccepted || isConflict || calcMutation.isPending || acceptMutation.isPending,
+      disabled: isAccepted || isConflict || isCompleting || calcMutation.isPending || acceptMutation.isPending,
       action: openDryback
     }] : []),
     {
@@ -690,7 +696,10 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
             modalHeading="Replicates out of tolerance"
             primaryButtonText="Complete anyway"
             secondaryButtonText="Cancel"
-            onRequestClose={() => setConfirmComplete(false)}
+            onRequestClose={() => {
+              setConfirmComplete(false);
+              setIsCompleting(false);
+            }}
             onRequestSubmit={() => {
               setConfirmComplete(false);
               completeMutation.mutate(headerRef.current!);
