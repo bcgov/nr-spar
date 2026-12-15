@@ -1,15 +1,18 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import PageTitle from '../../components/PageTitle';
-import makeServer from '../../mock-server/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { describe, beforeAll, it, expect } from 'vitest';
+import {
+  describe, it, expect, vi
+} from 'vitest';
+
+vi.mock('../../api-service/favouriteActivitiesAPI', () => ({
+  getFavAct: vi.fn().mockResolvedValue([]),
+  postFavAct: vi.fn(),
+  deleteFavAct: vi.fn()
+}));
 
 describe('the page title component', () => {
-  beforeAll(() => {
-    makeServer('jest-test');
-  });
-
   const qc = new QueryClient();
 
   it('should render correctly', () => {

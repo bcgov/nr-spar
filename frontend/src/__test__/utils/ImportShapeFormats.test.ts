@@ -76,6 +76,9 @@ const forgeDeclaredSizes = (bytes: Uint8Array, fakeSize: number): Uint8Array => 
 };
 
 /** A small, highly compressible archive whose single entry inflates past the limit. */
+// Deflating 40 MiB takes a few seconds alone, past the 5s default on a busy CI runner.
+const ZIP_BOMB_TIMEOUT = 30000;
+
 const lyingZipFile = async (name: string, entryName: string) => {
   const zip = new JSZip();
   zip.file(entryName, 'a'.repeat(MAX_ZIP_UNCOMPRESSED_BYTES + 1024));
@@ -138,7 +141,7 @@ describe('importShapeFile formats', () => {
     it('rejects an archive that lies about its size', async () => {
       await expect(importShapeFile(await lyingZipFile('bomb.kmz', 'doc.kml')))
         .rejects.toThrow(/expands to more than/);
-    });
+    }, ZIP_BOMB_TIMEOUT);
   });
 
   describe('zipped shapefile', () => {
@@ -146,7 +149,7 @@ describe('importShapeFile formats', () => {
       await expect(importShapeFile(await lyingZipFile('bomb.zip', 'shape.shp')))
         .rejects.toThrow(/expands to more than/);
       expect(parseZip).not.toHaveBeenCalled();
-    });
+    }, ZIP_BOMB_TIMEOUT);
 
     it('merges every shapefile layer in the archive', async () => {
       vi.mocked(parseZip).mockResolvedValue([

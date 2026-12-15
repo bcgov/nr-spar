@@ -1,22 +1,37 @@
 /* eslint-disable no-undef */
 import React from 'react';
-import { BrowserRouter } from 'react-router';
+import { BrowserRouter } from 'react-router-dom';
 import { render } from '@testing-library/react';
-import renderer from 'react-test-renderer';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Landing from '../../views/Landing';
-import { describe, it, expect } from 'vitest';
-import AuthContext from '../../contexts/AuthContext';
+import {
+  describe, it, expect, vi, beforeEach, afterEach
+} from 'vitest';
+import AuthContext, { AuthContextData } from '../../contexts/AuthContext';
 import authContextMock from '../__mocks__/authContextMock';
 
+const renderLanding = () => render(
+  <QueryClientProvider client={new QueryClient()}>
+    <AuthContext.Provider value={authContextMock as unknown as AuthContextData}>
+      <BrowserRouter>
+        <Landing />
+      </BrowserRouter>
+    </AuthContext.Provider>
+  </QueryClientProvider>
+);
+
 describe('Landing component test', () => {
+  beforeEach(() => {
+    // Landing polls dependency health checks; keep them off the network.
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response());
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('should have the correct title', () => {
-    const { getByTestId } = render(
-      <AuthContext.Provider value={authContextMock}>
-        <BrowserRouter>
-          <Landing />
-        </BrowserRouter>
-      </AuthContext.Provider>
-    );
+    const { getByTestId } = renderLanding();
 
     const content = {
       title: 'Welcome to SPAR',
@@ -35,15 +50,8 @@ describe('Landing component test', () => {
   });
 
   it('should match the snapshot', () => {
-    const landing = renderer
-      .create(
-        <AuthContext.Provider value={authContextMock}>
-          <BrowserRouter>
-            <Landing />
-          </BrowserRouter>
-        </AuthContext.Provider>
-      ).toJSON();
+    const { asFragment } = renderLanding();
 
-    expect(landing).toMatchSnapshot();
+    expect(asFragment()).toMatchSnapshot();
   });
 });

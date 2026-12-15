@@ -31,3 +31,7 @@ window.ResizeObserver = window.ResizeObserver || class {
 
   disconnect() {}
 };
+
+// jsdom does not implement scrollIntoView, which Carbon's Dropdown calls on
+// the highlighted item when it opens.
+Element.prototype.scrollIntoView = Element.prototype.scrollIntoView || (() => {});

@@ -387,9 +387,18 @@ public class OracleApiProvider implements Provider {
 
   @Override
   public List<CodeDescriptionDto> getAllValidFundingSources() {
-    String oracleApiUrl = String.format("%s/api/funding-sources", rootUri);
-    SparLog.info(
-        "Starting {} - {} request to {}", PROVIDER, "getAllValidFundingSources", oracleApiUrl);
+    return getCodeDescriptions("/api/funding-sources", "funding sources");
+  }
+
+  /** Every seed coast area, expired ones included, so historical lots still print theirs. */
+  @Override
+  public List<CodeDescriptionDto> getAllSeedCoastAreas() {
+    return getCodeDescriptions("/api/seed-coast-areas?includeExpired=true", "seed coast areas");
+  }
+
+  private List<CodeDescriptionDto> getCodeDescriptions(String path, String label) {
+    String oracleApiUrl = rootUri + path;
+    SparLog.info("Starting {} - GET {} request to {}", PROVIDER, label, oracleApiUrl);
     try {
       ResponseEntity<List<CodeDescriptionDto>> response =
           restTemplate.exchange(
@@ -400,11 +409,12 @@ public class OracleApiProvider implements Provider {
               });
       List<CodeDescriptionDto> list = response.getBody();
       int size = list == null ? 0 : list.size();
-      SparLog.info("GET funding sources from Oracle - Success response with size: {}!", size);
+      SparLog.info("GET {} from Oracle - Success response with size: {}!", label, size);
       return list == null ? List.of() : list;
     } catch (HttpClientErrorException httpExc) {
       SparLog.error(
-          "GET funding sources from Oracle - Response code error: {}, {}",
+          "GET {} from Oracle - Response code error: {}, {}",
+          label,
           httpExc.getStatusCode(),
           httpExc.getMessage());
       throw new ResponseStatusException(httpExc.getStatusCode(), httpExc.getMessage());

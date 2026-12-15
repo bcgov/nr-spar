@@ -1193,6 +1193,21 @@ class SeedlotEndpointTest {
   }
 
   @Test
+  @DisplayName("Largest page size the seedlot tables offer (250) is accepted")
+  void searchSizeAtMax() throws Exception {
+    when(seedlotSearchService.search(any()))
+        .thenReturn(new PageResponse<>(List.of(), new PageMeta(0, 250, 0, 0)));
+
+    mockMvc
+        .perform(
+            post(SEARCH_PATH)
+                .with(csrf().asHeader())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"size\": 250}"))
+        .andExpect(status().isOk());
+  }
+
+  @Test
   @DisplayName("Page size over the max is a 400")
   void searchSizeTooLarge() throws Exception {
     mockMvc
@@ -1200,7 +1215,7 @@ class SeedlotEndpointTest {
             post(SEARCH_PATH)
                 .with(csrf().asHeader())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"size\": 500}"))
+                .content("{\"size\": 251}"))
         .andExpect(status().isBadRequest());
   }
 

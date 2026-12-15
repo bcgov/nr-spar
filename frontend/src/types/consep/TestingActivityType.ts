@@ -34,7 +34,7 @@ export type ActivityRecordType = {
   riaComment?: string;
   actualBeginDateTime?: string;
   actualEndDateTime?: string;
-  updateTimestamp?: string;
+  updateTimestamp?: string | null;
 };
 
 export type TestingActivityType = ActivityRecordType & {

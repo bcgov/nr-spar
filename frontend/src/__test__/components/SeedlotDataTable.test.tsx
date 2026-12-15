@@ -1,134 +1,107 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { vi } from 'vitest';
 import { SeedlotDisplayType } from '../../types/SeedlotType';
 import SeedlotDataTable from '../../components/SeedlotTable/Table';
+import { SeedlotDataTableProps } from '../../components/SeedlotTable/definitions';
+import { TableText } from '../../components/SeedlotTable/constants';
 
-// At runtime approvedAt can be null or undefined for unapproved seedlots,
-// even though SeedlotDisplayType declares it as string.
-type TestSeedlotData = Omit<SeedlotDisplayType, 'approvedAt'> & {
-  approvedAt?: string | null;
-};
-
-const mockSeedlotData = [
+const mockSeedlotData: SeedlotDisplayType[] = [
   {
     seedlotNumber: '12345',
-    seedlotClass: 'A',
+    seedlotClass: 'A-class',
     seedlotSpecies: 'SX - Spruce Hybrid',
     seedlotStatus: 'Approved',
     entryUserId: 'user1',
-    entryTimestamp: '2023-01-01',
+    entryTimestamp: 'Jan 01, 2023',
     applicantAgency: '00012797',
     locationCode: '01',
-    createdAt: '2023-01-01',
-    lastUpdatedAt: '2023-06-15',
-    approvedAt: '2023-03-01'
+    createdAt: 'Jan 01, 2023',
+    lastUpdatedAt: 'Jun 15, 2023',
+    approvedAt: 'Mar 01, 2023'
   },
   {
     seedlotNumber: '67890',
-    seedlotClass: 'B',
+    seedlotClass: 'B-class',
     seedlotSpecies: 'PLI - Lodgepole Pine',
     seedlotStatus: 'Pending',
-    entryUserId: 'user2',
-    entryTimestamp: '2023-02-01',
+    entryUserId: '--',
+    entryTimestamp: '--',
     applicantAgency: '00012797',
     locationCode: '02',
-    createdAt: '2023-02-01',
-    lastUpdatedAt: '2023-07-20',
-    approvedAt: null
-  },
-  {
-    seedlotNumber: '11111',
-    seedlotClass: 'A',
-    seedlotSpecies: 'FDC - Coastal Douglas-fir',
-    seedlotStatus: 'Incomplete',
-    entryUserId: 'user3',
-    entryTimestamp: '2023-03-01',
-    applicantAgency: '00012797',
-    locationCode: '03',
-    createdAt: '2023-03-01',
-    lastUpdatedAt: '2023-08-10',
-    approvedAt: undefined
+    createdAt: 'Feb 01, 2023',
+    lastUpdatedAt: 'Jul 20, 2023',
+    approvedAt: '--'
   }
-] satisfies TestSeedlotData[];
+];
 
-const renderTable = (
-  seedlotData: SeedlotDisplayType[] = (mockSeedlotData as unknown as SeedlotDisplayType[]),
-  showSearch = true
-) => {
-  const qc = new QueryClient();
-  return render(
-    <QueryClientProvider client={qc}>
-      <SeedlotDataTable
-        seedlotData={seedlotData}
-        navigate={() => {}}
-        isSortable={false}
-        showSearch={showSearch}
-        showPagination={false}
-        tablePagination={<div />}
-        isTscAdmin={false}
-      />
+const renderTable = (overrides: Partial<SeedlotDataTableProps> = {}) => {
+  const props: SeedlotDataTableProps = {
+    seedlotData: mockSeedlotData,
+    navigate: () => {},
+    isSortable: true,
+    showSearch: true,
+    showPagination: false,
+    tablePagination: <div />,
+    isTscAdmin: false,
+    sortColumn: null,
+    sortDirection: 'NONE',
+    onSort: vi.fn(),
+    searchValue: '',
+    onSearchChange: vi.fn(),
+    onSearchSubmit: vi.fn(),
+    ...overrides
+  };
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <SeedlotDataTable {...props} />
     </QueryClientProvider>
   );
+  return props;
 };
 
-describe('SeedlotDataTable handleSearch', () => {
-  it('should not crash when filtering with null/undefined field values', () => {
+describe('SeedlotDataTable (server-side search and sort)', () => {
+  it('renders the rows it is given, unfiltered', () => {
     renderTable();
+    expect(screen.getByText('12345')).toBeInTheDocument();
+    expect(screen.getByText('67890')).toBeInTheDocument();
+  });
 
-    const searchInput = screen.getByPlaceholderText('Filter seedlots');
-    expect(() => {
-      fireEvent.change(searchInput, { target: { value: 'spruce' } });
-    }).not.toThrow();
+  it('reports typing instead of filtering rows itself', () => {
+    const props = renderTable();
+    fireEvent.change(screen.getByPlaceholderText(TableText.searchPlaceholder), { target: { value: 'pli' } });
 
-    // The row with 'Spruce Hybrid' should still be visible
+    expect(props.onSearchChange).toHaveBeenCalledWith('pli');
+    // Filtering is the server's job: both rows are still shown.
     expect(screen.getByText('12345')).toBeInTheDocument();
   });
 
-  it('should filter rows correctly even when some fields are null', () => {
-    renderTable();
+  it('searches immediately on Enter', () => {
+    const props = renderTable();
+    const input = screen.getByPlaceholderText(TableText.searchPlaceholder);
+    fireEvent.change(input, { target: { value: 'sx' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
 
-    const searchInput = screen.getByPlaceholderText('Filter seedlots');
-    fireEvent.change(searchInput, { target: { value: 'lodgepole' } });
-
-    // Only the row matching 'Lodgepole Pine' should be visible
-    expect(screen.getByText('67890')).toBeInTheDocument();
-    expect(screen.queryByText('12345')).toBeNull();
-    expect(screen.queryByText('11111')).toBeNull();
+    expect(props.onSearchSubmit).toHaveBeenCalledWith('sx');
   });
 
-  it('should expand results when deleting characters from the search input', () => {
-    renderTable();
+  it('reports header clicks for server-side sorting', () => {
+    const props = renderTable();
+    fireEvent.click(screen.getByText('Seedlot number'));
 
-    const searchInput = screen.getByPlaceholderText('Filter seedlots');
-
-    // Type a specific query that matches only one row
-    fireEvent.change(searchInput, { target: { value: '12345' } });
-    expect(screen.getByText('12345')).toBeInTheDocument();
-    expect(screen.queryByText('67890')).toBeNull();
-
-    // Clear the search to see all rows again
-    fireEvent.change(searchInput, { target: { value: '' } });
-    expect(screen.getByText('12345')).toBeInTheDocument();
-    expect(screen.getByText('67890')).toBeInTheDocument();
-    expect(screen.getByText('11111')).toBeInTheDocument();
+    expect(props.onSort).toHaveBeenCalledWith('seedlotNumber');
   });
 
-  it('should expand results when shortening the search query', () => {
-    renderTable();
+  it('shows a no-match row and keeps the search box when nothing matches', () => {
+    renderTable({ seedlotData: [], searchValue: 'zzz' });
 
-    const searchInput = screen.getByPlaceholderText('Filter seedlots');
+    expect(screen.getByText(TableText.noSearchMatch)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(TableText.searchPlaceholder)).toBeInTheDocument();
+  });
 
-    // Type a query that matches only one row
-    fireEvent.change(searchInput, { target: { value: '12345' } });
-    expect(screen.getByText('12345')).toBeInTheDocument();
-    expect(screen.queryByText('67890')).toBeNull();
-    expect(screen.queryByText('11111')).toBeNull();
-
-    // Shorten the query — '1' appears in fields of all rows so all should be shown
-    fireEvent.change(searchInput, { target: { value: '1' } });
-    expect(screen.getByText('12345')).toBeInTheDocument();
-    expect(screen.getByText('11111')).toBeInTheDocument();
-    expect(screen.getByText('67890')).toBeInTheDocument();
+  it('hides the search box when search is off', () => {
+    renderTable({ showSearch: false });
+    expect(screen.queryByPlaceholderText(TableText.searchPlaceholder)).toBeNull();
   });
 });

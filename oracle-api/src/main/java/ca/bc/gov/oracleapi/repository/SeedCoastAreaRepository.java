@@ -11,8 +11,7 @@ public interface SeedCoastAreaRepository extends JpaRepository<SeedCoastAreaCode
 
   @Query(
       """
-      SELECT new ca.bc.gov.oracleapi.dto.CodeDescriptionDto(
-        sca.code, sca.description, sca.effectiveDate, sca.expiryDate)
+      SELECT sca
       FROM SeedCoastAreaCodeEntity sca
       WHERE CURRENT_DATE >= sca.effectiveDate AND CURRENT_DATE < sca.expiryDate
       ORDER BY sca.code

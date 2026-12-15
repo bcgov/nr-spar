@@ -7,6 +7,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -31,6 +33,7 @@ import ca.bc.gov.oracleapi.repository.consep.ActivityRepository;
 import ca.bc.gov.oracleapi.repository.consep.PurityDebrisRepository;
 import ca.bc.gov.oracleapi.repository.consep.PurityReplicateRepository;
 import ca.bc.gov.oracleapi.repository.consep.TestResultRepository;
+import ca.bc.gov.oracleapi.response.ActivityMutationResult;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Collections;
@@ -43,6 +46,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -55,6 +59,8 @@ import org.springframework.web.server.ResponseStatusException;
  */
 @ExtendWith(MockitoExtension.class)
 class PurityTestServiceTest {
+
+  private static final LocalDateTime UPDATE_TS = LocalDateTime.of(2024, 5, 1, 10, 15, 30);
 
   @Mock
   private ActivityRepository activityRepository;
@@ -84,6 +90,8 @@ class PurityTestServiceTest {
   @BeforeEach
   void setUp() {
     riaKey = new BigDecimal("123");
+    lenient().when(activityService.touchActivityAndGetTimestampOrConflict(any(), any()))
+        .thenReturn(UPDATE_TS.plusNanos(123456000));
 
     activityEntity = new ActivityEntity();
     activityEntity.setTestCategoryCode("TEST");
@@ -246,9 +254,12 @@ class PurityTestServiceTest {
         replicateNumber, debrisRank, "NEW"
     );
 
-    List<PurityDebrisDto> result = purityTestService.updateDebris(riaKey, List.of(formDto));
+    ActivityMutationResult<List<PurityDebrisDto>> mutation =
+        purityTestService.updateDebris(riaKey, List.of(formDto), UPDATE_TS);
+    List<PurityDebrisDto> result = mutation.body();
 
     assertEquals(1, result.size());
+    assertEquals(UPDATE_TS.plusNanos(123456000), mutation.updateTimestamp());
     assertEquals("NEW", result.get(0).debrisTypeCode());
     assertEquals(debrisRank, result.get(0).debrisRank());
     assertEquals(riaKey, result.get(0).riaKey());
@@ -277,7 +288,8 @@ class PurityTestServiceTest {
     when(debrisRepository.findByRiaKeyAndReplicateNumbers(eq(riaKey), anyList()))
         .thenReturn(List.of(entity));
   
-    List<PurityDebrisDto> result = purityTestService.updateDebris(riaKey, List.of(formDto));
+    List<PurityDebrisDto> result =
+        purityTestService.updateDebris(riaKey, List.of(formDto), UPDATE_TS).body();
   
     assertEquals(1, result.size());
     assertEquals("ABC", result.get(0).debrisTypeCode());
@@ -382,7 +394,7 @@ class PurityTestServiceTest {
 
     doNothing().when(replicateRepository).deleteByRiaKeyAndReplicateNumber(riaKey, replicateNumber);
     assertDoesNotThrow(() -> purityTestService.deleteSinglePurityReplicate(
-        riaKey, replicateNumber));
+        riaKey, replicateNumber, UPDATE_TS));
 
     verify(replicateRepository, times(1)).deleteByRiaKeyAndReplicateNumber(riaKey, replicateNumber);
   }
@@ -396,7 +408,7 @@ class PurityTestServiceTest {
         Optional.empty());
 
     assertThrows(InvalidTestActivityKeyException.class,
-        () -> purityTestService.deleteSinglePurityReplicate(riaKey, replicateNumber));
+        () -> purityTestService.deleteSinglePurityReplicate(riaKey, replicateNumber, UPDATE_TS));
 
     verify(replicateRepository, never()).deleteByRiaKeyAndReplicateNumber(any(), any());
   }
@@ -412,7 +424,7 @@ class PurityTestServiceTest {
     doNothing().when(replicateRepository).deleteByRiaKeyAndReplicateNumbers(
         riaKey, replicateNumbers);
     assertDoesNotThrow(() -> purityTestService.deletePurityReplicates(
-        riaKey, replicateNumbers));
+        riaKey, replicateNumbers, UPDATE_TS));
 
     verify(replicateRepository, times(1))
         .deleteByRiaKeyAndReplicateNumbers(riaKey, replicateNumbers);
@@ -426,7 +438,7 @@ class PurityTestServiceTest {
         .thenReturn(Collections.emptyList());
 
     assertThrows(InvalidTestActivityKeyException.class, () -> {
-      purityTestService.deletePurityReplicates(riaKey, replicateNumbers);
+      purityTestService.deletePurityReplicates(riaKey, replicateNumbers, UPDATE_TS);
     });
 
     verify(replicateRepository, never())
@@ -447,7 +459,7 @@ class PurityTestServiceTest {
     when(debrisRepository.shiftRanksDown(riaKey, replicateNumber, debrisRank)).thenReturn(1);
 
     assertDoesNotThrow(() -> purityTestService.deletePurityDebris(
-        riaKey, replicateNumber, debrisRank));
+        riaKey, replicateNumber, debrisRank, UPDATE_TS));
   }
 
   @Test
@@ -457,7 +469,7 @@ class PurityTestServiceTest {
         riaKey, replicateNumber, debrisRank)).thenReturn(Optional.empty());
 
     assertThrows(InvalidTestActivityKeyException.class, () ->
-        purityTestService.deletePurityDebris(riaKey, replicateNumber, debrisRank));
+        purityTestService.deletePurityDebris(riaKey, replicateNumber, debrisRank, UPDATE_TS));
   }
 
   @Test
@@ -473,6 +485,9 @@ class PurityTestServiceTest {
 
     assertEquals(updated, purityTestService.autosave(riaKey, dto));
     verify(replicateRepository).saveAll(anyList());
+    InOrder order = inOrder(activityService);
+    order.verify(activityService).updateActivityField(riaKey, activity);
+    order.verify(activityService).assertTestEditable(riaKey);
   }
 
   @Test
@@ -498,7 +513,9 @@ class PurityTestServiceTest {
         .when(activityService).assertTestEditable(riaKey);
 
     assertThrows(ResponseStatusException.class, () -> purityTestService.autosave(riaKey, dto));
-    verify(activityService, never()).updateActivityField(any(), any());
+    InOrder order = inOrder(activityService);
+    order.verify(activityService).updateActivityField(riaKey, dto.activity());
+    order.verify(activityService).assertTestEditable(riaKey);
     verify(replicateRepository, never()).saveAll(anyList());
   }
 
@@ -509,10 +526,15 @@ class PurityTestServiceTest {
         .when(activityService).assertTestEditable(riaKey);
 
     assertThrows(ResponseStatusException.class,
-        () -> purityTestService.updateDebris(riaKey, List.of()));
+        () -> purityTestService.updateDebris(riaKey, List.of(), UPDATE_TS));
     assertThrows(ResponseStatusException.class,
-        () -> purityTestService.deletePurityDebris(riaKey, 1, 1));
+        () -> purityTestService.deletePurityDebris(riaKey, 1, 1, UPDATE_TS));
     verify(debrisRepository, never()).saveAll(anyList());
+    InOrder order = inOrder(activityService);
+    order.verify(activityService).touchActivityAndGetTimestampOrConflict(riaKey, UPDATE_TS);
+    order.verify(activityService).assertTestEditable(riaKey);
+    order.verify(activityService).touchActivityAndGetTimestampOrConflict(riaKey, UPDATE_TS);
+    order.verify(activityService).assertTestEditable(riaKey);
   }
 
   @Test
@@ -523,10 +545,30 @@ class PurityTestServiceTest {
 
     // 409 specifically: without the guard these throw 404 (no replicate found) instead.
     assertEquals(HttpStatus.CONFLICT, assertThrows(ResponseStatusException.class,
-        () -> purityTestService.deletePurityReplicates(riaKey, List.of(1, 2))).getStatusCode());
+        () -> purityTestService.deletePurityReplicates(riaKey, List.of(1, 2), UPDATE_TS)).getStatusCode());
     assertEquals(HttpStatus.CONFLICT, assertThrows(ResponseStatusException.class,
-        () -> purityTestService.deleteSinglePurityReplicate(riaKey, 1)).getStatusCode());
+        () -> purityTestService.deleteSinglePurityReplicate(riaKey, 1, UPDATE_TS)).getStatusCode());
     verify(replicateRepository, never()).deleteByRiaKeyAndReplicateNumbers(any(), any());
     verify(replicateRepository, never()).deleteByRiaKeyAndReplicateNumber(any(), any());
+  }
+
+  @Test
+  @DisplayName("stale updateTimestamp - nothing is deleted or saved")
+  void staleTimestamp_conflict_writesNothing() {
+    when(activityService.touchActivityAndGetTimestampOrConflict(riaKey, UPDATE_TS))
+        .thenThrow(new ca.bc.gov.oracleapi.exception.EditConflictException(
+            ca.bc.gov.oracleapi.exception.EditConflictException.DEFAULT_MESSAGE));
+
+    assertThrows(ca.bc.gov.oracleapi.exception.EditConflictException.class,
+        () -> purityTestService.deletePurityReplicates(riaKey, List.of(1, 2), UPDATE_TS));
+    assertThrows(ca.bc.gov.oracleapi.exception.EditConflictException.class,
+        () -> purityTestService.deleteSinglePurityReplicate(riaKey, 1, UPDATE_TS));
+    assertThrows(ca.bc.gov.oracleapi.exception.EditConflictException.class,
+        () -> purityTestService.updateDebris(riaKey, List.of(), UPDATE_TS));
+    assertThrows(ca.bc.gov.oracleapi.exception.EditConflictException.class,
+        () -> purityTestService.deletePurityDebris(riaKey, 1, 1, UPDATE_TS));
+    verify(replicateRepository, never()).deleteByRiaKeyAndReplicateNumbers(any(), any());
+    verify(replicateRepository, never()).deleteByRiaKeyAndReplicateNumber(any(), any());
+    verify(debrisRepository, never()).saveAll(anyList());
   }
 }

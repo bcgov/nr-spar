@@ -1,10 +1,12 @@
 import { DateTime as luxon } from 'luxon';
 
-import { SeedlotApplicantType, SeedlotDisplayType, SeedlotType } from '../types/SeedlotType';
+import {
+  SeedlotApplicantType, SeedlotDisplayType, SeedlotSearchResultType, SeedlotType
+} from '../types/SeedlotType';
 import { MONTH_DAY_YEAR } from '../config/DateFormat';
 import { ForestClientType } from '../types/ForestClientTypes/ForestClientType';
 import MultiOptionsObj from '../types/MultiOptionsObject';
-import { EmptyMultiOptObj } from '../shared-constants/shared-constants';
+import { EmptyMultiOptObj, PLACE_HOLDER } from '../shared-constants/shared-constants';
 import { getForestClientLabel } from './ForestClientUtils';
 import { utcToApStyle } from './DateUtils';
 
@@ -47,6 +49,28 @@ export const covertRawToDisplayObj = (seedlot: SeedlotType, vegCodeData: MultiOp
   createdAt: utcToApStyle(seedlot.auditInformation.entryTimestamp),
   lastUpdatedAt: utcToApStyle(seedlot.auditInformation.updateTimestamp),
   approvedAt: utcToApStyle(seedlot.approvedTimestamp)
+});
+
+/**
+ * Converts a seedlot search result row into what the seedlot table displays.
+ * Mirrors {@link covertRawToDisplayObj}; the class label must stay in step with the
+ * server's search column (backend migration V53).
+ */
+export const searchResultToDisplayObj = (
+  row: SeedlotSearchResultType,
+  vegCodeData: MultiOptionsObj[]
+): SeedlotDisplayType => ({
+  seedlotNumber: row.seedlotNumber,
+  seedlotClass: row.geneticClassCode ? `${row.geneticClassCode}-class` : PLACE_HOLDER,
+  seedlotSpecies: getSpeciesLabelByCode(row.species, vegCodeData),
+  seedlotStatus: row.statusDescription,
+  entryUserId: row.declaredUserId ?? PLACE_HOLDER,
+  entryTimestamp: utcToApStyle(row.declaredAt),
+  applicantAgency: row.applicantClientNumber,
+  locationCode: row.applicantLocationCode,
+  createdAt: utcToApStyle(row.createdAt),
+  lastUpdatedAt: utcToApStyle(row.updatedAt),
+  approvedAt: utcToApStyle(row.approvedAt)
 });
 
 /**

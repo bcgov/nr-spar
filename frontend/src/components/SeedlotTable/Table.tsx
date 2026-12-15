@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import {
+  Button,
   TableHead,
   TableRow,
   Table,
@@ -18,8 +19,7 @@ import ROUTES from '../../routes/constants';
 import { THREE_HALF_HOURS, THREE_HOURS } from '../../config/TimeUnits';
 import { addParamToPath } from '../../utils/PathUtils';
 
-import { ExclusiveAdminRows, HeaderConfig } from './constants';
-import { sortSeedlotsByKey } from './utils';
+import { ExclusiveAdminRows, HeaderConfig, TableText } from './constants';
 import { HeaderObj, SeedlotDataTableProps } from './definitions';
 
 const SeedlotDataTable = (
@@ -30,50 +30,21 @@ const SeedlotDataTable = (
     showSearch,
     showPagination,
     tablePagination,
-    isTscAdmin
+    isTscAdmin,
+    sortColumn,
+    sortDirection,
+    onSort,
+    searchValue,
+    onSearchChange,
+    onSearchSubmit,
+    isSearching,
+    searchFailed,
+    onRetry
   }: SeedlotDataTableProps
 ) => {
-  const [sortThisHeader, setSortThisHeader] = useState<keyof SeedlotDisplayType | null>(null);
-  const [sortDirection, setSortDirection] = useState<'NONE' | 'ASC' | 'DESC'>('NONE');
-  const [processedData, setProcessedData] = useState<SeedlotDisplayType[]>(seedlotData);
-
-  // Without this the table will be empty after refresh.
-  useEffect(() => {
-    setProcessedData(seedlotData);
-  }, [seedlotData]);
-
-  const handleSort = (headerId: keyof SeedlotDisplayType) => {
-    let newDirection: 'NONE' | 'ASC' | 'DESC' = 'NONE';
-    if (sortThisHeader !== headerId || sortDirection === 'NONE') {
-      newDirection = 'ASC';
-    } else if (sortDirection === 'ASC') {
-      newDirection = 'DESC';
-    } else {
-      newDirection = 'NONE';
-    }
-
-    setSortDirection(newDirection);
-    setProcessedData(sortSeedlotsByKey(seedlotData, headerId, newDirection));
-    setSortThisHeader(headerId);
-  };
-
-  const handleSearch = (searchValue: string) => {
-    if (!searchValue) {
-      setProcessedData(sortSeedlotsByKey(seedlotData, sortThisHeader, sortDirection));
-      return;
-    }
-    const searchString = searchValue.toLowerCase();
-    const filtered = seedlotData.filter((seedlot) => {
-      const keys = Object.keys(seedlot) as (keyof SeedlotDisplayType)[];
-      return keys.some((key) => {
-        const normalizedValue = seedlot[key] == null
-          ? ''
-          : String(seedlot[key]).toLowerCase();
-        return normalizedValue.includes(searchString);
-      });
-    });
-    setProcessedData(sortSeedlotsByKey(filtered, sortThisHeader, sortDirection));
-  };
+  const visibleHeaders = HeaderConfig.filter(
+    (header) => (isTscAdmin ? true : !ExclusiveAdminRows.includes(header.id))
+  );
 
   const uniqueAgencies = Array.from(new Set(seedlotData.map((seedlot) => seedlot.applicantAgency)));
 
@@ -105,30 +76,38 @@ const SeedlotDataTable = (
             <TableToolbarSearch
               className={isTscAdmin ? 'tsc-admin-background' : ''}
               persistent
-              placeholder="Filter seedlots"
+              placeholder={TableText.searchPlaceholder}
+              defaultValue={searchValue}
               onChange={
-                (a: React.ChangeEvent<HTMLInputElement>) => handleSearch(a.target.value)
+                (a: React.ChangeEvent<HTMLInputElement> | '') => onSearchChange(
+                  a ? a.target.value : ''
+                )
+              }
+              onKeyDown={
+                (e: React.KeyboardEvent<HTMLInputElement>) => {
+                  if (e.key === 'Enter') onSearchSubmit(e.currentTarget.value);
+                }
               }
             />
           )
           : null
       }
-      <Table size="lg" useZebraStyles className="seedlot-data-table">
+      <Table
+        size="lg"
+        useZebraStyles
+        className="seedlot-data-table"
+        aria-busy={isSearching ?? false}
+      >
         <TableHead>
           <TableRow>
             {
-              HeaderConfig.filter(
-                (header) => (
-                  isTscAdmin
-                    ? true
-                    : !ExclusiveAdminRows.includes(header.id))
-              ).map((header) => (
+              visibleHeaders.map((header) => (
                 <TableHeader
                   key={header.id}
                   id={`seedlot-table-header-${header.id}`}
                   isSortable={isSortable}
-                  isSortHeader={sortThisHeader === header.id}
-                  onClick={() => handleSort(header.id)}
+                  isSortHeader={sortColumn === header.id}
+                  onClick={() => onSort(header.id)}
                   sortDirection={sortDirection}
                 >
                   {header.label}
@@ -139,19 +118,40 @@ const SeedlotDataTable = (
         </TableHead>
         <TableBody>
           {
-            processedData.map((seedlot) => (
+            searchFailed
+              ? (
+                <TableRow>
+                  <TableCell colSpan={visibleHeaders.length} id="seedlot-table-search-error">
+                    {TableText.searchError}
+                    {' '}
+                    <Button kind="ghost" size="sm" onClick={onRetry}>
+                      {TableText.retryLabel}
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              )
+              : null
+          }
+          {
+            !searchFailed && seedlotData.length === 0
+              ? (
+                <TableRow>
+                  <TableCell colSpan={visibleHeaders.length} id="seedlot-table-no-match">
+                    {TableText.noSearchMatch}
+                  </TableCell>
+                </TableRow>
+              )
+              : null
+          }
+          {
+            seedlotData.map((seedlot) => (
               <TableRow
                 id={`seedlot-table-row-${seedlot.seedlotNumber}`}
                 key={seedlot.seedlotNumber}
                 onClick={() => navigate(addParamToPath(ROUTES.SEEDLOT_DETAILS, seedlot.seedlotNumber ?? ''))}
               >
                 {
-                  HeaderConfig.filter(
-                    (header) => (
-                      isTscAdmin
-                        ? true
-                        : !ExclusiveAdminRows.includes(header.id))
-                  ).map((header) => (
+                  visibleHeaders.map((header) => (
                     <TableCell
                       id={`seedlot-table-cell-${seedlot.seedlotNumber}-${header.id}`}
                       key={header.id}

@@ -33,7 +33,26 @@ const getHeaderSelector = (column: SortColumn): string => {
   }
 };
 
-const getSeedlotNumberAtRow = (rowIndex: number): Cypress.Chainable<string> => cy
+const SEARCH_ALIAS = 'seedlotSearch';
+
+/** Sorting and searching run on the server: watch for the request an action is about to send. */
+const interceptSeedlotSearch = (): void => {
+  cy.intercept('POST', '**/api/seedlots/search').as(SEARCH_ALIAS);
+};
+
+/** Waits for that request, then for the table to render its response (old rows show meanwhile). */
+const waitForSeedlotSearch = (): void => {
+  cy.wait(`@${SEARCH_ALIAS}`);
+  cy.get(TABLE_SELECTOR).should('have.attr', 'aria-busy', 'false');
+};
+
+const clickSortHeader = (column: SortColumn): void => {
+  interceptSeedlotSearch();
+  cy.get(TABLE_SELECTOR).find(getHeaderSelector(column)).click();
+  waitForSeedlotSearch();
+};
+
+const getSeedlotNumberAtRow =(rowIndex: number): Cypress.Chainable<string> => cy
   .get(`${TABLE_SELECTOR} tbody tr`)
   .eq(rowIndex)
   .find('td:nth-child(1)')
@@ -138,11 +157,13 @@ When('I open a seedlot row from the table', () => {
 });
 
 When('I search for {string} in the my seedlots search field', (searchText: string) => {
+  interceptSeedlotSearch();
   cy.get('.my-seedlot-data-table-row')
     .children(`.${prefix}--search`)
     .find('input')
     .clear()
     .type(searchText);
+  waitForSeedlotSearch();
 });
 
 Then('the first visible seedlot species should match fixture key {string}', (fixtureKey: string) => {
@@ -178,7 +199,7 @@ Then('the pagination total should be at least the expected fixture-based seedlot
 });
 
 When('I sort the my seedlots table by {string}', (column: SortColumn) => {
-  cy.get(TABLE_SELECTOR).find(getHeaderSelector(column)).click();
+  clickSortHeader(column);
 });
 
 Then('the my seedlots table should be sorted by {string}', (column: SortColumn) => {
@@ -192,7 +213,7 @@ Then('the my seedlots table should be sorted by {string}', (column: SortColumn) 
   });
 
   // Descending check after second click
-  cy.get(TABLE_SELECTOR).find(getHeaderSelector(column)).click();
+  clickSortHeader(column);
 
   getValueAtRow(column, 0).then((descendingFirst) => {
     getValueAtRow(column, 1).then((descendingSecond) => {

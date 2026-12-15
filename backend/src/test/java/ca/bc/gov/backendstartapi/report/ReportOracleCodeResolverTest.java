@@ -39,6 +39,7 @@ class ReportOracleCodeResolverTest {
     assertThat(resolver.speciesDesc("FDI")).isEqualTo("Interior Douglas-fir");
     assertThat(resolver.orgUnitDesc(73)).isEqualTo("Cariboo-Chilcotin Natural Resource District");
     assertThat(resolver.fundingDesc("ITC")).isEqualTo("Incremental Tree Improvement");
+    assertThat(resolver.coastAreaDesc("S")).isEqualTo("South Coast");
   }
 
   @Test
@@ -47,10 +48,13 @@ class ReportOracleCodeResolverTest {
     when(oracleApiProvider.getVegetationCode("PLI")).thenReturn(Optional.empty());
     when(oracleApiProvider.getAllDistrictOrgUnits()).thenReturn(List.of());
     when(oracleApiProvider.getAllValidFundingSources()).thenReturn(List.of());
+    when(oracleApiProvider.getAllSeedCoastAreas()).thenReturn(List.of());
 
     assertThat(resolver.speciesDesc("PLI")).isEqualTo("PLI");
     assertThat(resolver.orgUnitDesc(99)).isEqualTo("99");
     assertThat(resolver.fundingDesc("BCT")).isEqualTo("BCT");
+    // A code oracle-api does not know prints as stored.
+    assertThat(resolver.coastAreaDesc("X")).isEqualTo("X");
   }
 
   @Test
@@ -62,9 +66,12 @@ class ReportOracleCodeResolverTest {
     resolver.orgUnitDesc(73);
     resolver.fundingDesc("ITC");
     resolver.fundingDesc("ITC");
+    resolver.coastAreaDesc("S");
+    resolver.coastAreaDesc("N");
 
     verify(oracleApiProvider, times(1)).getAllDistrictOrgUnits();
     verify(oracleApiProvider, times(1)).getAllValidFundingSources();
+    verify(oracleApiProvider, times(1)).getAllSeedCoastAreas();
   }
 
   @Test
@@ -74,9 +81,12 @@ class ReportOracleCodeResolverTest {
         .thenThrow(new ResponseStatusException(HttpStatus.BAD_GATEWAY, "oracle down"));
     when(oracleApiProvider.getAllValidFundingSources())
         .thenThrow(new ResponseStatusException(HttpStatus.BAD_GATEWAY, "oracle down"));
+    when(oracleApiProvider.getAllSeedCoastAreas())
+        .thenThrow(new ResponseStatusException(HttpStatus.BAD_GATEWAY, "oracle down"));
 
     assertThat(resolver.orgUnitDesc(73)).isEqualTo("73");
     assertThat(resolver.fundingDesc("ITC")).isEqualTo("ITC");
+    assertThat(resolver.coastAreaDesc("S")).isEqualTo("S");
   }
 
   @Test
@@ -85,6 +95,9 @@ class ReportOracleCodeResolverTest {
     assertThat(resolver.speciesDesc(null)).isNull();
     assertThat(resolver.orgUnitDesc(null)).isNull();
     assertThat(resolver.fundingDesc(" ")).isNull();
+    assertThat(resolver.coastAreaDesc(null)).isNull();
+    assertThat(resolver.coastAreaDesc(" ")).isNull();
+    verify(oracleApiProvider, times(0)).getAllSeedCoastAreas();
   }
 
   @Test
@@ -123,5 +136,10 @@ class ReportOracleCodeResolverTest {
             List.of(new OrgUnitDistrictDto(73, "Cariboo-Chilcotin Natural Resource District")));
     when(oracleApiProvider.getAllValidFundingSources())
         .thenReturn(List.of(new CodeDescriptionDto("ITC", "Incremental Tree Improvement")));
+    when(oracleApiProvider.getAllSeedCoastAreas())
+        .thenReturn(
+            List.of(
+                new CodeDescriptionDto("N", "North Coast"),
+                new CodeDescriptionDto("S", "South Coast")));
   }
 }

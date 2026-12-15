@@ -9,12 +9,23 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import ca.bc.gov.backendstartapi.entity.seedlot.Seedlot;
 import ca.bc.gov.backendstartapi.entity.seedlot.SeedlotOrchard;
 import ca.bc.gov.backendstartapi.search.FilterGroup.Logic;
+import ca.bc.gov.backendstartapi.service.SeedlotSearchSchemaConfig;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.json.JsonMapper;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.Path;
+import jakarta.persistence.criteria.Root;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -300,6 +311,59 @@ class SearchSchemaTest {
             .field("count", "totalParentTrees", Integer.class, EQ);
     assertThrows(IllegalStateException.class, () -> builder.ignoreCase("count"));
     assertThrows(IllegalStateException.class, () -> builder.ignoreCase("unknown"));
+  }
+
+  @Test
+  @DisplayName("lowercaseColumn needs a declared CONTAINS field")
+  void lowercaseColumnValidation() {
+    var builder =
+        SearchSchema.forEntity(Seedlot.class)
+            .field("species", "vegetationCode", String.class, EQ);
+    assertThrows(IllegalStateException.class, () -> builder.lowercaseColumn("species"));
+    assertThrows(IllegalStateException.class, () -> builder.lowercaseColumn("unknown"));
+  }
+
+  // ------------------------------------------------------------------ CONTAINS and lower()
+
+  @Test
+  @DisplayName("CONTAINS wraps the column in lower() by default")
+  @SuppressWarnings({"unchecked", "rawtypes"})
+  void containsLowersColumnByDefault() {
+    var plain =
+        SearchSchema.forEntity(Seedlot.class)
+            .field("species", "vegetationCode", String.class, CONTAINS)
+            .tiebreaker("id")
+            .build(MAPPER);
+    Path column = mock(Path.class);
+    Expression lowered = mock(Expression.class);
+    CriteriaBuilder cb = mock(CriteriaBuilder.class);
+    when(cb.lower(column)).thenReturn(lowered);
+    Root<Seedlot> root = mock(Root.class);
+    when(root.get("vegetationCode")).thenReturn(column);
+
+    plain
+        .toSpecification(filterOf(new Criterion("species", CONTAINS, List.of("FDI"))))
+        .toPredicate(root, mock(CriteriaQuery.class), cb);
+
+    verify(cb).like(lowered, "%fdi%", '\\');
+  }
+
+  @Test
+  @DisplayName("Seedlot search box compares search_text as is, matching the V53 trigram index")
+  @SuppressWarnings({"unchecked", "rawtypes"})
+  void searchBoxSkipsLower() {
+    var seedlotSchema = new SeedlotSearchSchemaConfig().seedlotSearchSchema(MAPPER);
+    Path column = mock(Path.class);
+    CriteriaBuilder cb = mock(CriteriaBuilder.class);
+    Root<Seedlot> root = mock(Root.class);
+    when(root.get("searchText")).thenReturn(column);
+
+    seedlotSchema
+        .toSpecification(filterOf(new Criterion("q", CONTAINS, List.of("FDI_"))))
+        .toPredicate(root, mock(CriteriaQuery.class), cb);
+
+    verify(cb).like((Expression<String>) column, "%fdi\\_%", '\\');
+    verify(cb, never()).lower(any());
   }
 
   @Test

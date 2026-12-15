@@ -908,11 +908,15 @@ public class SeedlotEndpoint {
       description =
           """
           Filterable fields: seedlotNumber, status, geneticClass, species, applicantClientNumber,
-          intendedForCrownLand, collectionStartDate, createdAt, updatedAt.
+          intendedForCrownLand, collectionStartDate, createdAt, updatedAt, declaredAt, approvedAt,
+          locationCode, declaredUserId.
+          Search box: q (CONTAINS; matches seedlot number, species code, status code, class label
+          such as "a-class", applicant client number, location code and declared user id) and
+          statusDescription (CONTAINS). Send one CONTAINS per typed word.
           Child collections (EXISTS / NOT_EXISTS with 'where'): orchards (orchardId, isPrimary),
           owners (clientNumber, locationCode, fundingSource).
           Non-TSC-admin users only see seedlots for their own client numbers.
-          Page size defaults to 20 (max 100); default sort is updatedAt DESC.
+          Page size defaults to 20 (max 250); default sort is updatedAt DESC.
           """,
       responses = {
         @ApiResponse(responseCode = "200", description = "A page of matching seedlots"),

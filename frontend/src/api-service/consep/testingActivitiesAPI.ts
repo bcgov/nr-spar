@@ -1,6 +1,7 @@
 import ApiConfig from '../ApiConfig';
 import api from '../api';
 import { ActivityRecordType, ReplicateType, TestingTypes } from '../../types/consep/TestingActivityType';
+import { ActivityVersion, activityVersionParameter } from './activityVersion';
 
 type TestingParams = Record<string, any>;
 
@@ -37,8 +38,12 @@ const testingActivitiesAPI = async (
       riaKey: string,
       payload: { activity: ActivityRecordType, replicates: ReplicateType[] }
     ) => api.put(`${url}/${riaKey}`, payload),
-    deleteSingleReplicate: (riaKey: string, replicateNumber: number) => api.delete(`${url}/${riaKey}/${replicateNumber}`),
-    deleteMultipleReplicates: (riaKey: string, replicateNumbers: number[]) => api.delete(`${url}/${riaKey}/replicates?ids=${replicateNumbers.join(',')}`),
+    deleteSingleReplicate: (riaKey: string, replicateNumber: number, version: ActivityVersion) => (
+      api.delete(`${url}/${riaKey}/${replicateNumber}?updateTimestamp=${activityVersionParameter(version)}`)
+    ),
+    deleteMultipleReplicates: (riaKey: string, replicateNumbers: number[], version: ActivityVersion) => (
+      api.delete(`${url}/${riaKey}/replicates?ids=${replicateNumbers.join(',')}&updateTimestamp=${activityVersionParameter(version)}`)
+    ),
     validateTestResult: (riaKey: string) => api.get(`${url}/validate/${riaKey}`),
     acceptResult: (riaKey: string) => api.get(`${url}/accept/${riaKey}`)
   };

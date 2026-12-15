@@ -211,7 +211,9 @@ public final class SearchSchema<E> {
         case BETWEEN -> cb.between(p, values.get(0), values.get(1));
         case CONTAINS ->
             cb.like(
-                cb.lower((Expression<String>) p),
+                field.lowercaseColumn()
+                    ? (Expression<String>) p
+                    : cb.lower((Expression<String>) p),
                 "%" + escapeLike(values.get(0).toString().toLowerCase(Locale.ROOT)) + "%",
                 '\\');
         case STARTS_WITH ->
@@ -393,7 +395,8 @@ public final class SearchSchema<E> {
         }
       }
       ensureUnique(apiName);
-      fields.put(apiName, new SearchField(apiName, entityPath, type, sortable, operators, false));
+      fields.put(
+          apiName, new SearchField(apiName, entityPath, type, sortable, operators, false, false));
       return self();
     }
 
@@ -410,6 +413,26 @@ public final class SearchSchema<E> {
                   .formatted(apiName, describe()));
         }
         fields.put(apiName, field.withIgnoreCase());
+      }
+      return self();
+    }
+
+    /**
+     * Marks already-declared CONTAINS fields whose column is stored lowercase (e.g. a generated
+     * search column), so CONTAINS runs {@code column LIKE '%term%'} instead of {@code
+     * lower(column) LIKE '%term%'}. The search term is still lowercased. Use this when the
+     * column's index is built on the plain column: the index is only used when the expressions
+     * match exactly.
+     */
+    public B lowercaseColumn(String... apiNames) {
+      for (String apiName : apiNames) {
+        SearchField field = fields.get(apiName);
+        if (field == null || !field.operators().contains(SearchOperator.CONTAINS)) {
+          throw new IllegalStateException(
+              "lowercaseColumn needs a declared CONTAINS field, got '%s' in %s"
+                  .formatted(apiName, describe()));
+        }
+        fields.put(apiName, field.withLowercaseColumn());
       }
       return self();
     }

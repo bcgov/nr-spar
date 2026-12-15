@@ -127,6 +127,24 @@ describe('DrybackModal', () => {
     expect(document.getElementById('dryback-beginDate')).toBeDisabled();
   });
 
+  it('shows a conflict banner, locks edits, and reloads the latest dryback', async () => {
+    putMock.mockRejectedValue(Object.assign(new Error('Conflict'), { response: { status: 409 } }));
+    renderModal();
+    await waitFor(() => expect(valueOf('dryback-odwt')).toBe('16.458'));
+
+    fireEvent.change(document.getElementById('dryback-drybackTime')!, { target: { value: '5' } });
+    await screen.findByText('Conflict detected');
+    await waitFor(() => expect(document.getElementById('dryback-drybackTime')).toHaveAttribute('readonly'));
+    expect(screen.getByRole('button', { name: 'Calculate' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close conflict message' }));
+    expect(screen.getByRole('button', { name: 'Reload form' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reload form' }));
+    await waitFor(() => expect(getMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(document.getElementById('dryback-drybackTime')).not.toHaveAttribute('readonly'));
+    expect(screen.queryByRole('button', { name: 'Reload form' })).not.toBeInTheDocument();
+  });
+
   it('validates against the last save, so a start date saved here cannot be cleared', async () => {
     getMock.mockResolvedValue({ ...record, actualBeginDateTime: null });
     renderModal();
