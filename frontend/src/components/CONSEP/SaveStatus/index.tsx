@@ -8,6 +8,7 @@ type SaveStatusProps = {
   status: AutosaveStatus;
   onRetry: () => void;
   onReload: () => void;
+  compactConflict?: boolean;
 };
 
 const minutesAgo = (savedAt: Date, now: number) => {
@@ -15,11 +16,10 @@ const minutesAgo = (savedAt: Date, now: number) => {
   return minutes < 1 ? 'just now' : `${minutes} min ago`;
 };
 
-/**
- * The one place a page shows how auto save is doing (#2785): persistent and non-blocking,
- * replacing the per-save toasts and the conflict banner.
- */
-const SaveStatus = ({ status, onRetry, onReload }: SaveStatusProps) => {
+/** Shows non-blocking autosave status; compact conflicts require another reload action. */
+const SaveStatus = ({
+  status, onRetry, onReload, compactConflict = false
+}: SaveStatusProps) => {
   // Re-render twice a minute so "x min ago" keeps up.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -46,6 +46,9 @@ const SaveStatus = ({ status, onRetry, onReload }: SaveStatusProps) => {
         </div>
       );
     case 'conflict':
+      if (compactConflict) {
+        return <InlineLoading className="save-status" status="error" description="Conflict" />;
+      }
       return (
         <div className="save-status">
           <InlineLoading status="error" description="Conflict detected" />

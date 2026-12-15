@@ -1,5 +1,6 @@
 package ca.bc.gov.oracleapi.endpoint.consep;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -11,6 +12,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import ca.bc.gov.oracleapi.dto.consep.DrybackSaveDto;
 import ca.bc.gov.oracleapi.dto.consep.DrybackScreenDto;
 import ca.bc.gov.oracleapi.service.consep.DrybackScreenService;
 import java.math.BigDecimal;
@@ -19,6 +21,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -55,7 +58,7 @@ public class DrybackScreenEndpointTest {
   @DisplayName("getDrybackScreenData returns 200 with valid riaSkey")
   void getDrybackScreenData_returns200_withValidRiaSkey() throws Exception {
     BigDecimal riaSkey = new BigDecimal("7338");
-    LocalDateTime now = LocalDateTime.now();
+    LocalDateTime now = LocalDateTime.of(2026, 3, 1, 8, 0, 0, 123_456_000);
 
     DrybackScreenDto response = new DrybackScreenDto(
         riaSkey,
@@ -92,7 +95,8 @@ public class DrybackScreenEndpointTest {
         .andExpect(jsonPath("$.standardActivityId").value("G64"))
         .andExpect(jsonPath("$.dryWeight").value("400.123"))
         .andExpect(jsonPath("$.storageMc").value("8.5"))
-        .andExpect(jsonPath("$.drybackTime").value(240));
+        .andExpect(jsonPath("$.drybackTime").value(240))
+        .andExpect(jsonPath("$.updateTimestamp").value("2026-03-01T08:00:00.123456"));
 
     verify(drybackScreenService).getDrybackScreenData(riaSkey);
   }
@@ -244,12 +248,18 @@ public class DrybackScreenEndpointTest {
   void saveDryback_returns200() throws Exception {
     DrybackScreenDto refreshed = new DrybackScreenDto();
     refreshed.setRiaComment("saved");
+    ArgumentCaptor<DrybackSaveDto> requestCaptor = ArgumentCaptor.forClass(DrybackSaveDto.class);
     when(drybackScreenService.saveDryback(eq(new BigDecimal("7338")), any()))
         .thenReturn(refreshed);
 
-    putSave(SAVE_BODY.formatted("65", "\"2026-03-01T08:00:00\""))
+    putSave(SAVE_BODY.formatted("65", "\"2026-03-01T08:00:00.123456\""))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.riaComment").value("saved"));
+
+    verify(drybackScreenService).saveDryback(
+        eq(new BigDecimal("7338")), requestCaptor.capture());
+    assertThat(requestCaptor.getValue().updateTimestamp())
+        .isEqualTo(LocalDateTime.of(2026, 3, 1, 8, 0, 0, 123_456_000));
   }
 
   @ParameterizedTest
