@@ -296,9 +296,6 @@ export const convertBClassCollection = (
     collectionSeedPlanZoneInd: true,
     seedCoastAreaCode,
     collectionBgcValidatedInd: true,
-    // Owned by the collection area map; round-tripped here so a resave preserves it.
-    becOverrideInd: seedlot?.becOverrideInd ?? false,
-    becOverrideComment: seedlot?.becOverrideComment ?? null,
     numberTreesFromCode: collectionData.numberTreesFrom.value.code,
     isLotSplitInd: false,
     // Read only: the backend keeps the stored value whatever is sent.

@@ -19,6 +19,7 @@ import ca.bc.gov.backendstartapi.dto.SeedlotFormCollectionDtoClassB;
 import ca.bc.gov.backendstartapi.dto.SeedlotFormExtractionDto;
 import ca.bc.gov.backendstartapi.dto.SeedlotFormInterimDto;
 import ca.bc.gov.backendstartapi.dto.SeedlotFormOwnershipDto;
+import ca.bc.gov.backendstartapi.dto.SeedlotOverrideDto;
 import ca.bc.gov.backendstartapi.dto.oracle.OrgUnitDistrictDto;
 import ca.bc.gov.backendstartapi.dto.oracle.SuperiorProvenanceDto;
 import ca.bc.gov.backendstartapi.entity.ConeCollectionMethodEntity;
@@ -114,6 +115,29 @@ class Sprr001ReportDataAssemblerTest {
   }
 
   @Test
+  @DisplayName("assemble prints the number of overrides the seedlot has")
+  void assemble_overrides_shouldPrintRowCount() {
+    Seedlot seedlot = baseSeedlot();
+    SeedlotBclassFormDto base = bclassForm();
+    SeedlotBclassFormDto form =
+        new SeedlotBclassFormDto(
+            base.collectionStep(),
+            base.ownershipStep(),
+            base.interimStep(),
+            base.extractionStep(),
+            base.collectionGeometry(),
+            base.aouSpzList(),
+            List.of(
+                new SeedlotOverrideDto("BEC", "BEC Data Override", "Spans two zones"),
+                new SeedlotOverrideDto("RSC", "Registration Status Changed", "Accepted")));
+    stubHappyPath(seedlot, form);
+
+    Sprr001MainRow master = assembler.assemble(seedlot).mainRow();
+
+    assertEquals(BigDecimal.valueOf(2), master.getOverrideCnt());
+  }
+
+  @Test
   @DisplayName("assemble prints a migrated B+ seedlot's provenance name and superior provenance Y")
   void assemble_superiorProvenance_shouldPrintProvenance() {
     Seedlot seedlot = baseSeedlot();
@@ -178,7 +202,8 @@ class Sprr001ReportDataAssemblerTest {
             bclassForm().interimStep(),
             bclassForm().extractionStep(),
             bclassForm().collectionGeometry(),
-            List.of(new SeedPlanZoneDto("M", "Maritime", false)));
+            List.of(new SeedPlanZoneDto("M", "Maritime", false)),
+            List.of());
     stubHappyPath(seedlot, form);
 
     Sprr001ReportData data = assembler.assemble(seedlot);
@@ -204,7 +229,8 @@ class Sprr001ReportDataAssemblerTest {
         new SeedlotFormExtractionDto(null, null, null, null, null, null, null, null);
     SeedlotBclassFormDto form =
         new SeedlotBclassFormDto(
-            collection, List.of(), interim, extraction, null, List.of());
+            collection, List.of(), interim, extraction, null, List.of(),
+            List.of());
 
     when(seedlotService.buildBclassFormData(seedlot)).thenReturn(form);
     when(seedlotCollectionMethodRepository.findAllBySeedlot_id(SEEDLOT_NUMBER))
@@ -336,7 +362,8 @@ class Sprr001ReportDataAssemblerTest {
         interim,
         extraction,
         geometry,
-        List.of(new SeedPlanZoneDto("M", "Maritime", false)));
+        List.of(new SeedPlanZoneDto("M", "Maritime", false)),
+        List.of());
   }
 
   private SeedlotFormCollectionDtoClassB bclassCollection() {
@@ -368,8 +395,6 @@ class Sprr001ReportDataAssemblerTest {
         true,
         seedCoastAreaCode,
         true,
-        false,
-        null,
         "GT5",
         false,
         provenanceId,
