@@ -16,4 +16,11 @@ public record SeedlotFormSubmissionDtoClassB(
             description =
                 "Area-of-use SPZ slots 1–8. Not saved on submit: area of use is set by the"
                     + " server, so the stored zones are kept.")
-        List<@Valid SeedPlanZoneDto> aouSpzList) {}
+        List<@Valid SeedPlanZoneDto> aouSpzList,
+    @Schema(
+            description =
+                "The overrides the seedlot should have, at most one per type: each is updated in"
+                    + " place or added, and any other override the seedlot has is removed. Null"
+                    + " leaves the stored overrides unchanged. Checked by submit validation,"
+                    + " which reports field errors such as overrides[0].overrideComment.")
+        List<SeedlotOverrideDto> overrides) {}

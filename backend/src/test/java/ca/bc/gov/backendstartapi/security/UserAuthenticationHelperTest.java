@@ -109,6 +109,18 @@ class UserAuthenticationHelperTest {
   }
 
   @Test
+  @DisplayName("getUserInfo returns empty when there is no authentication")
+  void getUserInfoTestNullAuthentication() {
+    SecurityContext securityContext = mock(SecurityContext.class);
+    SecurityContextHolder.setContext(securityContext);
+
+    when(securityContext.getAuthentication()).thenReturn(null);
+
+    Optional<UserInfo> userInfoOptional = userAuthenticationHelper.getUserInfo();
+    Assertions.assertFalse(userInfoOptional.isPresent());
+  }
+
+  @Test
   @DisplayName("getUserInfoBusinessBceidTest")
   void getUserInfo_longBusinessBceid_shouldBeShortened() {
     Authentication authentication = mock(Authentication.class);
