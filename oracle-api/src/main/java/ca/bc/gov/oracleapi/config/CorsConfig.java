@@ -1,5 +1,6 @@
 package ca.bc.gov.oracleapi.config;
 
+import ca.bc.gov.oracleapi.response.ActivityMutationResult;
 import java.util.Arrays;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
@@ -27,7 +28,8 @@ public class CorsConfig implements WebMvcConfigurer {
       registry
           .addMapping("/**")
           .allowedOriginPatterns(allowedOrigins)
-          .allowedMethods("GET", "PUT", "POST", "DELETE", "PATCH", "OPTIONS", "HEAD");
+          .allowedMethods("GET", "PUT", "POST", "DELETE", "PATCH", "OPTIONS", "HEAD")
+          .exposedHeaders(ActivityMutationResult.UPDATE_TIMESTAMP_HEADER);
     }
     WebMvcConfigurer.super.addCorsMappings(registry);
   }

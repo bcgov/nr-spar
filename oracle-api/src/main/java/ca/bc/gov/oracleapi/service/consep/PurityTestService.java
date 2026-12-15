@@ -19,10 +19,12 @@ import ca.bc.gov.oracleapi.repository.consep.ActivityRepository;
 import ca.bc.gov.oracleapi.repository.consep.PurityDebrisRepository;
 import ca.bc.gov.oracleapi.repository.consep.PurityReplicateRepository;
 import ca.bc.gov.oracleapi.repository.consep.TestResultRepository;
+import ca.bc.gov.oracleapi.response.ActivityMutationResult;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.transaction.Transactional;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -189,8 +191,8 @@ public class PurityTestService {
    */
   @Transactional
   public ActivityEntity autosave(@NonNull BigDecimal riaKey, @NonNull PurityAutosaveFormDto dto) {
-    activityService.assertTestEditable(riaKey);
     ActivityEntity activity = activityService.updateActivityField(riaKey, dto.activity());
+    activityService.assertTestEditable(riaKey);
     updateReplicateField(riaKey, dto.replicates());
     return activity;
   }
@@ -201,12 +203,16 @@ public class PurityTestService {
    *
    * @param riaKey the identifier key for all table related to test activities
    * @param debrisFormDtos an object with the values to be updated
+   * @param updateTimestamp the activity updateTimestamp the client last read (optimistic lock)
    */
   @Transactional
-  public List<PurityDebrisDto> updateDebris(
+  public ActivityMutationResult<List<PurityDebrisDto>> updateDebris(
       @NonNull BigDecimal riaKey,
-      @NonNull List<PurityDebrisFormDto> debrisFormDtos
+      @NonNull List<PurityDebrisFormDto> debrisFormDtos,
+      LocalDateTime updateTimestamp
   ) {
+    LocalDateTime newTimestamp =
+        activityService.touchActivityAndGetTimestampOrConflict(riaKey, updateTimestamp);
     activityService.assertTestEditable(riaKey);
     SparLog.info("Updating purity debris with the riaKey: {}", riaKey);
 
@@ -261,9 +267,10 @@ public class PurityTestService {
     List<PurityDebrisEntity> updatedDebrisList =
         debrisRepository.findByRiaKeyAndReplicateNumbers(riaKey, replicateIds);
 
-    return updatedDebrisList.stream()
+    List<PurityDebrisDto> result = updatedDebrisList.stream()
         .map(PurityDebrisMapper::convertToDto)
         .collect(Collectors.toList());
+    return new ActivityMutationResult<>(result, newTimestamp);
   }
 
   /**
@@ -325,12 +332,16 @@ public class PurityTestService {
    *
    * @param riaKey           the identifier key for all table related to tests activities
    * @param replicateNumbers the replicate numbers to be deleted
+   * @param updateTimestamp  the activity updateTimestamp the client last read (optimistic lock)
    */
   @Transactional
-  public void deletePurityReplicates(
+  public ActivityMutationResult<List<Integer>> deletePurityReplicates(
       @NonNull BigDecimal riaKey,
-      @NonNull List<Integer> replicateNumbers
+      @NonNull List<Integer> replicateNumbers,
+      LocalDateTime updateTimestamp
   ) {
+    LocalDateTime newTimestamp =
+        activityService.touchActivityAndGetTimestampOrConflict(riaKey, updateTimestamp);
     activityService.assertTestEditable(riaKey);
     SparLog.info("Deleting purity replicates with the riaKey: {} and replicateNumbers: {}",
         riaKey, replicateNumbers);
@@ -347,6 +358,7 @@ public class PurityTestService {
     replicateRepository.deleteByRiaKeyAndReplicateNumbers(riaKey, replicateNumbers);
 
     SparLog.info("Purity replicates with riaKey {} ", riaKey + "deleted!");
+    return new ActivityMutationResult<>(replicateNumbers, newTimestamp);
   }
 
   /**
@@ -354,12 +366,16 @@ public class PurityTestService {
    *
    * @param riaKey          the identifier key for all table related to tests activities
    * @param replicateNumber the replicate number to be deleted
+   * @param updateTimestamp the activity updateTimestamp the client last read (optimistic lock)
    */
   @Transactional
-  public void deleteSinglePurityReplicate(
+  public ActivityMutationResult<Integer> deleteSinglePurityReplicate(
       @NonNull BigDecimal riaKey,
-      @NonNull Integer replicateNumber
+      @NonNull Integer replicateNumber,
+      LocalDateTime updateTimestamp
   ) {
+    LocalDateTime newTimestamp =
+        activityService.touchActivityAndGetTimestampOrConflict(riaKey, updateTimestamp);
     activityService.assertTestEditable(riaKey);
     SparLog.info("Deleting single purity replicate with the "
         + "riaKey: {} and replicateNumber: {}", riaKey, replicateNumber);
@@ -377,6 +393,7 @@ public class PurityTestService {
 
     SparLog.info("Purity replicate {} with riaKey {} ",
         replicateNumber, riaKey + "deleted!");
+    return new ActivityMutationResult<>(replicateNumber, newTimestamp);
   }
 
   /**
@@ -385,13 +402,17 @@ public class PurityTestService {
    * @param riaKey          the identifier key for all table related to tests activities
    * @param replicateNumber the replicate number of the debris to be deleted
    * @param debrisRank      the rank of the debris to be deleted
+   * @param updateTimestamp the activity updateTimestamp the client last read (optimistic lock)
    */
   @Transactional
-  public List<PurityDebrisDto> deletePurityDebris(
+  public ActivityMutationResult<List<PurityDebrisDto>> deletePurityDebris(
       @NonNull BigDecimal riaKey,
       @NonNull Integer replicateNumber,
-      @NonNull Integer debrisRank
+      @NonNull Integer debrisRank,
+      LocalDateTime updateTimestamp
   ) {
+    LocalDateTime newTimestamp =
+        activityService.touchActivityAndGetTimestampOrConflict(riaKey, updateTimestamp);
     activityService.assertTestEditable(riaKey);
     SparLog.info("Deleting single debris with the "
         + "riaKey: {}, replicateNumber: {} and rank: {}", riaKey, replicateNumber, debrisRank);
@@ -423,8 +444,9 @@ public class PurityTestService {
     List<PurityDebrisEntity> updatedDebrisList =
         debrisRepository.findByRiaKeyAndReplicateNumbers(riaKey, replicateIds);
 
-    return updatedDebrisList.stream()
+    List<PurityDebrisDto> result = updatedDebrisList.stream()
         .map(PurityDebrisMapper::convertToDto)
         .collect(Collectors.toList());
+    return new ActivityMutationResult<>(result, newTimestamp);
   }
 }

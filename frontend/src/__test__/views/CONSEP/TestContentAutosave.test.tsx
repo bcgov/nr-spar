@@ -5,19 +5,43 @@ import {
 import { BrowserRouter } from 'react-router-dom';
 import { BrowserRouter as PlainRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { AxiosHeaders } from 'axios';
+import type { AxiosResponse } from 'axios';
 import MoistureContent from '../../../views/CONSEP/TestingActivities/MoistureContent';
 import PurityContent from '../../../views/CONSEP/TestingActivities/PurityContent';
+import type { RunActivityMutation } from '../../../views/CONSEP/TestingActivities/hooks/useTestAutosave';
 
 // ActivityResult uses material-react-table (MUI), which jsdom cannot render. The stub
 // exposes a button that edits a replicate the way the real table does.
+let resolveChildMutation: (response: AxiosResponse) => void = () => {};
 vi.mock('../../../views/CONSEP/TestingActivities/ActivityResult', () => ({
-  default: ({ updateReplicates }: { updateReplicates: (list: object[]) => void }) => (
-    <button
-      type="button"
-      onClick={() => updateReplicates([{ riaKey: 123, replicateNumber: 1, replicateAccInd: 0 }])}
-    >
-      edit replicate
-    </button>
+  default: ({
+    updateReplicates,
+    isEditable,
+    runActivityMutation
+  }: {
+    updateReplicates: (list: object[]) => void;
+    isEditable: boolean;
+    runActivityMutation: RunActivityMutation;
+  }) => (
+    <>
+      <button
+        type="button"
+        disabled={!isEditable}
+        onClick={() => updateReplicates([{ riaKey: 123, replicateNumber: 1, replicateAccInd: 0 }])}
+      >
+        edit replicate
+      </button>
+      <button
+        type="button"
+        disabled={!isEditable}
+        onClick={() => runActivityMutation(
+          () => new Promise<AxiosResponse>((resolve) => { resolveChildMutation = resolve; })
+        )}
+      >
+        run child mutation
+      </button>
+    </>
   )
 }));
 
@@ -111,6 +135,7 @@ describe.each([
 
   beforeEach(() => {
     autosaveMock.mockReset();
+    resolveChildMutation = () => {};
     testOverrides = {};
     callOrder.length = 0;
     autosaveMock.mockImplementation(() => saved('2025-02-01T00:00:00'));
@@ -146,6 +171,32 @@ describe.each([
     });
     expect(payload.replicates).toEqual([{ riaKey: 123, replicateNumber: 1, replicateAccInd: 0 }]);
     expect(screen.queryByText(/updated successfully/i)).not.toBeInTheDocument();
+  });
+
+  it('disables child-mutation controls while an activity mutation is in progress', async () => {
+    await renderPage();
+    const editReplicate = screen.getByRole('button', { name: 'edit replicate' });
+    const runChildMutation = screen.getByRole('button', { name: 'run child mutation' });
+
+    fireEvent.click(runChildMutation);
+    await waitFor(() => {
+      expect(editReplicate).toBeDisabled();
+      expect(runChildMutation).toBeDisabled();
+    });
+
+    await act(async () => {
+      resolveChildMutation({
+        data: [],
+        status: 200,
+        statusText: 'OK',
+        headers: { 'x-activity-update-timestamp': '2025-02-02T00:00:00' },
+        config: { headers: new AxiosHeaders() }
+      });
+    });
+    await waitFor(() => {
+      expect(editReplicate).toBeEnabled();
+      expect(runChildMutation).toBeEnabled();
+    });
   });
 
   it('never saves or throws while a date is half typed', async () => {
@@ -226,6 +277,12 @@ describe.each([
       () => expect(screen.getByText('Conflict detected')).toBeInTheDocument(),
       { timeout: 3000 }
     );
+    expect(screen.getByRole('button', { name: /Complete test/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Calculate average/i })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Close conflict message' }));
+    expect(screen.queryByRole('button', { name: 'Close conflict message' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reload form' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Complete test/i })).toBeDisabled();
 
     autosaveMock.mockClear();
     fireEvent.change(comments, { target: { value: 'edit two' } });
@@ -235,10 +292,10 @@ describe.each([
 
     // A 409 means someone else saved: Reload brings their newer record.
     testOverrides = { updateTimestamp: '2025-03-01T00:00:00' };
-    fireEvent.click(screen.getByRole('button', { name: /Reload/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reload form' }));
     await waitFor(() => expect(screen.queryByText('Conflict detected')).not.toBeInTheDocument());
     // The 409 was a failed attempt too; after Reload nothing is unsaved.
-    expect(screen.queryByText(/Not saved/)).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText(/Not saved/)).not.toBeInTheDocument());
   });
 
   const completeTest = async () => {

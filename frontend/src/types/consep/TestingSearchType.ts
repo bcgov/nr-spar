@@ -25,6 +25,7 @@ export type TestingSearchResponseType = {
   itemId: string;
   seedlotSample: string;
   riaSkey: number;
+  activityUpdateTimestamp: string | null;
   activityTypeCd: string;
   germTestInd: 0 | -1 | null;
   assignedTrayInd: 0 | -1 | null;

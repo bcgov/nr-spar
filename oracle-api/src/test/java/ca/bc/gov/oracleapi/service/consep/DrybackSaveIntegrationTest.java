@@ -31,7 +31,8 @@ import org.springframework.web.server.ResponseStatusException;
 @Import(DrybackScreenService.class)
 class DrybackSaveIntegrationTest {
 
-  private static final LocalDateTime TS = LocalDateTime.of(2026, 3, 1, 8, 0, 0);
+  private static final LocalDateTime TS =
+      LocalDateTime.of(2026, 3, 1, 8, 0, 0, 123_456_000);
 
   @Autowired
   private DrybackScreenService service;
@@ -127,13 +128,13 @@ class DrybackSaveIntegrationTest {
   }
 
   @Test
-  void save_staleTimestamp_conflicts_andChangesNothing() {
+  void save_staleFractionalTimestamp_conflicts_andChangesNothing() {
     ActivityEntity dryback = persist("G64", LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 10));
     em.flush();
     em.clear();
 
     assertThatThrownBy(() -> service.saveDryback(
-        dryback.getRiaKey(), dto(LocalDateTime.of(2026, 3, 4, 9, 0), TS.minusSeconds(1))))
+        dryback.getRiaKey(), dto(LocalDateTime.of(2026, 3, 4, 9, 0), TS.minusNanos(1_000))))
         .isInstanceOfSatisfying(ResponseStatusException.class,
             e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
 

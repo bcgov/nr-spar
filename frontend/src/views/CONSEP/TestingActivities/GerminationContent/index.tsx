@@ -22,11 +22,13 @@ import {
 } from '../../../../types/consep/GerminationType';
 import useAutosave from '../../../../hooks/useAutosave';
 import useActivityConflict from '../hooks/useActivityConflict';
+import isEditConflict from '../hooks/isEditConflict';
 
 import Breadcrumbs from '../../../../components/Breadcrumbs';
 import PageTitle from '../../../../components/PageTitle';
 import StatusTag from '../../../../components/StatusTag';
 import SaveStatus from '../../../../components/CONSEP/SaveStatus';
+import EditConflictBanner from '../../../../components/CONSEP/EditConflictBanner';
 import SummaryGrid, { type SummaryColumn } from '../../../../components/CONSEP/SummaryGrid';
 import TestHistory from '../TestSearch/ToolbarControls/TestHistory';
 import ButtonGroup from '../ButtonGroup';
@@ -286,7 +288,7 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
     },
     onError: (error) => {
       // Other failures show as SaveStatus "Not saved", not as a toast.
-      if ((error as AxiosError).response?.status === 409) {
+      if (isEditConflict(error)) {
         markConflict();
       }
     }
@@ -411,7 +413,7 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
       queryClient.setQueryData(['test-replicates', riaKey], next);
     },
     onError: (error) => {
-      if ((error as AxiosError).response?.status === 409) {
+      if (isEditConflict(error)) {
         markConflict();
         return;
       }
@@ -492,7 +494,7 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
     },
     onError: (error) => {
       const axiosError = error as AxiosError<{ message?: string }>;
-      if (axiosError.response?.status === 409) {
+      if (isEditConflict(error)) {
         markConflict();
         return;
       }
@@ -577,6 +579,7 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
 
   return (
     <FlexGrid className="consep-germination-content">
+      {isConflict && <EditConflictBanner onReload={handleReloadOnConflict} />}
       {alert?.message && (
         <InlineNotification
           lowContrast
@@ -641,7 +644,12 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
               {isCompleted && <StatusTag type="Completed" renderIcon={CheckmarkFilled} />}
               {isAccepted && <StatusTag type="Accepted" renderIcon={CheckmarkFilled} />}
             </>
-            <SaveStatus status={saveStatus} onRetry={flush} onReload={handleReloadOnConflict} />
+            <SaveStatus
+              status={saveStatus}
+              onRetry={flush}
+              onReload={handleReloadOnConflict}
+              compactConflict
+            />
           </Row>
           <Row className="consep-germination-content-summary">
             <SummaryGrid
