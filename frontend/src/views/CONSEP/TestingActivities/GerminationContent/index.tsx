@@ -252,7 +252,10 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
   // (#2841, same rule as #2784).
   const isCompleted = !!header?.testCompleteInd;
   const isAccepted = !!header?.acceptResultInd;
-  const isEditable = !isCompleted && !isAccepted && !isConflict && !isCompleting;
+  // Completion locks UI interactions, but must not disable the autosave hooks:
+  // handleComplete flushes pending edits before rereading and completing.
+  const canAutosave = !isCompleted && !isAccepted && !isConflict;
+  const isEditable = canAutosave && !isCompleting;
 
   // Falls back to the first dated day, which covers both "nothing selected yet"
   // (AC2: the screen opens showing a day's abnormals) and "the selected day's
@@ -305,7 +308,7 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
     onSave: async (data) => { await saveMutation.mutateAsync(data); },
     enabled:
       isHydrated
-      && isEditable
+      && canAutosave
       && replicates.length > 0
       && Object.keys(validationErrors).length === 0,
     conflict: isConflict,
@@ -568,7 +571,7 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
     onSave: async (dates) => { await headerMutation.mutateAsync(dates); },
     enabled:
       !!header
-      && isEditable
+      && canAutosave
       && Object.keys(activityDateErrors).length === 0
   });
   // Same latest-ref pattern as markSavedRef above, for the header effect.

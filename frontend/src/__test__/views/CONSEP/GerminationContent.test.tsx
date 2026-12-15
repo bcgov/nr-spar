@@ -231,6 +231,25 @@ describe('GerminationContent', () => {
     await waitFor(() => expect(screen.getByLabelText('Begin date')).toBeEnabled());
   });
 
+  it('flushes a pending date edit before completing', async () => {
+    renderView();
+    await screen.findByText(/Germination test result/i);
+
+    fireEvent.change(screen.getByLabelText('Begin date'), { target: { value: '2024/10/30' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Complete test' }));
+
+    await waitFor(() => expect(patchMock).toHaveBeenCalledWith(
+      '123',
+      expect.objectContaining({
+        actualBeginDateTime: '2024-10-30T00:00:00'
+      })
+    ));
+    await waitFor(() => expect(patchMock).toHaveBeenCalledWith(
+      '123',
+      expect.objectContaining({ testCompleteInd: true })
+    ));
+  });
+
   it('Complete test out of tolerance asks first, and Cancel leaves it open (#2915)', async () => {
     // Rendered within tolerance; the reread Complete does finds Rep 1 out.
     vi.mocked(getGerminationTestHeader)
