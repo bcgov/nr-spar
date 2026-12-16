@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import ca.bc.gov.oracleapi.entity.consep.TestResultEntity;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -83,5 +84,35 @@ class TestResultRepositoryTest {
     assertThat(second).isZero();
     entityManager.clear();
     assertThat(testResultRepository.findById(riaKey).get().getUpdateTimestamp()).isNotNull();
+  }
+
+  private void tolerance(int key, String veg, String effective, String expiry, String min,
+      String max, String pct) {
+    entityManager.getEntityManager().createNativeQuery(
+        "INSERT INTO CONSEP.CNS_T_TEST_TOLERANCE VALUES (?, 'G10', 'STD', ?, ?, ?, ?, ?, ?)")
+        .setParameter(1, key).setParameter(2, veg)
+        .setParameter(3, java.sql.Date.valueOf(effective))
+        .setParameter(4, expiry == null ? null : java.sql.Date.valueOf(expiry))
+        .setParameter(5, new BigDecimal(min)).setParameter(6, new BigDecimal(max))
+        .setParameter(7, new BigDecimal(pct))
+        .executeUpdate();
+  }
+
+  @Test
+  void findTolerancePct_speciesRowFirst_openExpiry_otherSpeciesIgnored() {
+    tolerance(1, null, "2000-01-01", null, "0", "100", "10");
+    tolerance(2, "SX", "2000-01-01", null, "90", "100", "8");
+    tolerance(3, "FDC", "2000-01-01", null, "0", "100", "5");
+    LocalDateTime end = LocalDateTime.of(2026, 5, 1, 12, 0);
+
+    // SX's own row first, then the all-species one; never the FDC row
+    assertThat(testResultRepository.findTolerancePct("G10", "STD", "SX", end,
+        new BigDecimal("95"))).containsExactly(new BigDecimal("8.00"), new BigDecimal("10.00"));
+    // SX outside its 90-100 band falls back to the all-species row
+    assertThat(testResultRepository.findTolerancePct("G10", "STD", "SX", end,
+        new BigDecimal("50"))).containsExactly(new BigDecimal("10.00"));
+    // expired / not yet effective rows do not apply
+    assertThat(testResultRepository.findTolerancePct("G10", "STD", "SX",
+        LocalDateTime.of(1999, 1, 1, 0, 0), new BigDecimal("95"))).isEmpty();
   }
 }

@@ -123,7 +123,9 @@ describe('GerminationContent', () => {
     expect(screen.getByLabelText('PV')).toHaveValue('78/7');
   });
 
-  const headerWith = (status: { testCompleteInd: number; acceptResultInd: number }) => ({
+  const headerWith = (status: {
+    testCompleteInd?: number; acceptResultInd?: number; repsOutOfTolerance?: string
+  }) => ({
     riaSkey: 123,
     activityTypeCd: 'G10',
     testCategoryCd: 'QA',
@@ -132,6 +134,8 @@ describe('GerminationContent', () => {
     requestId: 'TST20170140',
     seedlotNumber: '07080',
     vegetationState: 'SX',
+    testCompleteInd: 0,
+    acceptResultInd: 0,
     ...status
   });
 
@@ -185,6 +189,99 @@ describe('GerminationContent', () => {
 
     await waitFor(() => expect(screen.getByTestId('germ-day-1')).toHaveTextContent('7'));
     expect(putMock).not.toHaveBeenCalled();
+  });
+
+  it('shows the derived Reps out of tolerance (#2915)', async () => {
+    vi.mocked(getGerminationTestHeader).mockResolvedValueOnce(
+      headerWith({ repsOutOfTolerance: '#1,#3' })
+    );
+    renderView();
+    expect(await screen.findByLabelText('Reps out of tolerance')).toHaveValue('#1,#3');
+  });
+
+  it('Complete test within tolerance completes straight away (#2915)', async () => {
+    renderView();
+    await screen.findByText(/Germination test result/i);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Complete test' }));
+    await waitFor(() => expect(patchMock).toHaveBeenCalledWith(
+      '123',
+      expect.objectContaining({ testCompleteInd: true })
+    ));
+  });
+
+  it('locks edits while completion is in flight and unlocks after failure', async () => {
+    let rejectComplete: ((reason: Error) => void) | undefined;
+    patchMock.mockImplementationOnce((_riaKey: string, _payload: Record<string, unknown>) => (
+      new Promise((resolve, reject) => {
+        rejectComplete = reject;
+      })
+    ));
+    renderView();
+    await screen.findByText(/Germination test result/i);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Complete test' }));
+
+    await waitFor(() => expect(patchMock).toHaveBeenCalledTimes(1));
+    expect(screen.getByLabelText('Begin date')).toBeDisabled();
+    expect(screen.getByTestId('germ-date-trigger-1')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Complete test' })).toBeDisabled();
+
+    rejectComplete?.(new Error('completion failed'));
+    await waitFor(() => expect(screen.getByLabelText('Begin date')).toBeEnabled());
+  });
+
+  it('flushes a pending date edit before completing', async () => {
+    renderView();
+    await screen.findByText(/Germination test result/i);
+
+    fireEvent.change(screen.getByLabelText('Begin date'), { target: { value: '2024/10/30' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Complete test' }));
+
+    await waitFor(() => expect(patchMock).toHaveBeenCalledWith(
+      '123',
+      expect.objectContaining({
+        actualBeginDateTime: '2024-10-30T00:00:00'
+      })
+    ));
+    await waitFor(() => expect(patchMock).toHaveBeenCalledWith(
+      '123',
+      expect.objectContaining({ testCompleteInd: true })
+    ));
+  });
+
+  it('Complete test out of tolerance asks first, and Cancel leaves it open (#2915)', async () => {
+    // Rendered within tolerance; the reread Complete does finds Rep 1 out.
+    vi.mocked(getGerminationTestHeader)
+      .mockResolvedValueOnce(headerWith({}))
+      .mockResolvedValueOnce(headerWith({ repsOutOfTolerance: '#1' }))
+      .mockResolvedValueOnce(headerWith({ repsOutOfTolerance: '#1' }));
+    renderView();
+    await screen.findByText(/Germination test result/i);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Complete test' }));
+    expect(await screen.findByText(/Replicate\(s\) #1 are out of tolerance/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Begin date')).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(patchMock).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByLabelText('Begin date')).toBeEnabled());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Complete test' }));
+    await waitFor(() => expect(vi.mocked(getGerminationTestHeader)).toHaveBeenCalledTimes(3));
+    fireEvent.click(await screen.findByRole('button', { name: 'Complete anyway' }));
+    await waitFor(() => expect(patchMock).toHaveBeenCalledWith(
+      '123',
+      expect.objectContaining({ testCompleteInd: true })
+    ));
+  });
+
+  it('a completed test cannot be completed again (#2915)', async () => {
+    vi.mocked(getGerminationTestHeader).mockResolvedValueOnce(
+      headerWith({ testCompleteInd: -1, acceptResultInd: 0 })
+    );
+    renderView();
+    await screen.findByText(/Germination test result/i);
+    expect(screen.getByRole('button', { name: 'Complete test' })).toBeDisabled();
   });
 
   it('an accepted test locks Calc and replicate Accept (#2756)', async () => {

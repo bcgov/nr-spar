@@ -76,6 +76,8 @@ export type GerminationTestHeaderType = {
   germinatorEntry?: string; // 'YYYY-MM-DD'
   // Day numbers count from here (#2756): germinator entry for QA, begin + soak + strat otherwise.
   dayZero?: string; // 'YYYY-MM-DD'
+  // Derived on read (#2915): accepted rep(s) furthest from the average when out of tolerance.
+  repsOutOfTolerance?: string | null;
   intrmdtCleanrInd?: number;
   germinatorTrayId?: number;
   germinatorId?: string;
