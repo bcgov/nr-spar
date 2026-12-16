@@ -68,9 +68,9 @@ jobs:
             # directory, where our Business BCeID test accounts don't exist.
             *) host=test.loginproxy.gov.bc.ca ;;
           esac
-          echo "keycloak-issuer=https://${host}/auth/realms/standard" >> $GITHUB_OUTPUT
+          echo "keycloak-issuer=https://${host}/auth/realms/standard" >> "$GITHUB_OUTPUT"
           # Public (it is in every login URL) and the same in every realm.
-          echo "keycloak-client-id=spar-seed-planning-and-registry-application-6734" >> $GITHUB_OUTPUT
+          echo "keycloak-client-id=spar-seed-planning-and-registry-application-6734" >> "$GITHUB_OUTPUT"
 
       - name: OpenShift Init
         id: trigger
