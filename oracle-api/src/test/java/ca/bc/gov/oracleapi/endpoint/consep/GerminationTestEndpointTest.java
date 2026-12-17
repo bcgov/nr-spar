@@ -588,7 +588,8 @@ public class GerminationTestEndpointTest {
         "64132", // seedlotNumber
         null, // familyLotNumber
         "SX", // vegetationState
-        null // dayZero
+        null, // dayZero
+        null // repsOutOfTolerance
     );
   }
 }

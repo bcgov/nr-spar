@@ -166,7 +166,7 @@ public record GerminationTestHeaderDto(
     @Schema(description = "Request type status", example = "TSC")
     String requestTypeSt,
 
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss")
+    @JsonFormat(shape = JsonFormat.Shape.STRING)
     @Schema(
         description = "update_timestamp of the test result row;"
             + " echo back as testResultUpdateTimestamp when updating (optimistic lock)",
@@ -174,7 +174,7 @@ public record GerminationTestHeaderDto(
     )
     LocalDateTime testResultUpdateTimestamp,
 
-    @JsonFormat(shape = JsonFormat.Shape.STRING, pattern = "yyyy-MM-dd'T'HH:mm:ss")
+    @JsonFormat(shape = JsonFormat.Shape.STRING)
     @Schema(
         description = "update_timestamp of the activity row;"
             + " echo back as riaUpdateTimestamp when updating (optimistic lock)",
@@ -199,6 +199,13 @@ public record GerminationTestHeaderDto(
             + " begin + soak + strat hours otherwise. Null until that date is known.",
         example = "2026-04-16"
     )
-    LocalDate dayZero
+    LocalDate dayZero,
+
+    @Schema(
+        description = "Derived, never stored (#2915): the accepted replicate(s) furthest from the"
+            + " test average when the replicate spread exceeds the tolerance, else null.",
+        example = "#1,#3"
+    )
+    String repsOutOfTolerance
 ) {
 }

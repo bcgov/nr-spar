@@ -41,5 +41,5 @@ export type GermTrayTestType = {
 
 export type GermTrayDeleteContentType = {
   riaSkey: number;
-  updateTimestamp: string;
+  updateTimestamp: string | null;
 };

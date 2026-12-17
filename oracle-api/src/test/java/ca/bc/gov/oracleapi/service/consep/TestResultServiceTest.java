@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.atLeast;
@@ -89,11 +90,15 @@ class TestResultServiceTest {
   private TestRepGermRepository testRepGermRepository;
 
   @Mock
+  private ActivityService activityService;
+  @Mock
   private GermCountMapper germCountMapper;
 
   @Autowired
   @InjectMocks
   private TestResultService testResultService;
+
+  private static final LocalDateTime UPDATE_TS = LocalDateTime.of(2024, 5, 1, 10, 15, 30);
 
   private BigDecimal riaKey;
   private TestResultEntity testResultEntity;
@@ -174,18 +179,19 @@ class TestResultServiceTest {
     final List<GerminatorTrayCreateDto> requests =
         List.of(
             new GerminatorTrayCreateDto(
-                activityTypeCdG10, new BigDecimal("881191"), now.minusDays(2)),
-            new GerminatorTrayCreateDto(activityTypeCdG10, new BigDecimal("881192"), now),
+                activityTypeCdG10, new BigDecimal("881191"), now.minusDays(2), UPDATE_TS),
             new GerminatorTrayCreateDto(
-                activityTypeCdG10, new BigDecimal("881193"), now.minusDays(1)),
+                activityTypeCdG10, new BigDecimal("881192"), now, UPDATE_TS),
             new GerminatorTrayCreateDto(
-                activityTypeCdG10, new BigDecimal("881194"), now.minusDays(1)),
+                activityTypeCdG10, new BigDecimal("881193"), now.minusDays(1), UPDATE_TS),
             new GerminatorTrayCreateDto(
-                activityTypeCdG10, new BigDecimal("881195"), now.plusDays(2)),
+                activityTypeCdG10, new BigDecimal("881194"), now.minusDays(1), UPDATE_TS),
             new GerminatorTrayCreateDto(
-                activityTypeCdG10, new BigDecimal("881196"), now.plusDays(3)),
+                activityTypeCdG10, new BigDecimal("881195"), now.plusDays(2), UPDATE_TS),
             new GerminatorTrayCreateDto(
-                activityTypeCdRts, new BigDecimal("881197"), now.minusDays(4)));
+                activityTypeCdG10, new BigDecimal("881196"), now.plusDays(3), UPDATE_TS),
+            new GerminatorTrayCreateDto(
+                activityTypeCdRts, new BigDecimal("881197"), now.minusDays(4), UPDATE_TS));
 
     // Prepare mock trays: save() should return different tray entities sequentially
     // (3 trays expected)
@@ -309,7 +315,7 @@ class TestResultServiceTest {
     String activityTypeCd = "G20";
     BigDecimal riaSkey = new BigDecimal("881190");
     final List<GerminatorTrayCreateDto> requests =
-        List.of(new GerminatorTrayCreateDto(activityTypeCd, riaSkey, null));
+        List.of(new GerminatorTrayCreateDto(activityTypeCd, riaSkey, null, UPDATE_TS));
 
     // Stub tray save so service can proceed to activity lookup
     GerminatorTrayEntity savedTray = new GerminatorTrayEntity();
@@ -357,7 +363,7 @@ class TestResultServiceTest {
     LocalDateTime now = LocalDateTime.now();
     LocalDateTime past = now.minusDays(1);
     final List<GerminatorTrayCreateDto> requests =
-        List.of(new GerminatorTrayCreateDto(activityTypeCd, riaSkey, past));
+        List.of(new GerminatorTrayCreateDto(activityTypeCd, riaSkey, past, UPDATE_TS));
 
     // Ensure validation recognises this activity type as a germ test
     when(testRegimeRepository.findAllGermTestActivityTypeCodes())
@@ -383,13 +389,62 @@ class TestResultServiceTest {
   }
 
   @Test
+  void assignGerminatorTrays_shouldThrowConflict_andCreateNothing_whenActivityIsStale() {
+    BigDecimal riaSkey = new BigDecimal("881190");
+    final List<GerminatorTrayCreateDto> requests =
+        List.of(new GerminatorTrayCreateDto("G10", riaSkey, null, UPDATE_TS));
+    org.mockito.Mockito.doThrow(
+            new ca.bc.gov.oracleapi.exception.EditConflictException(
+                ca.bc.gov.oracleapi.exception.EditConflictException.DEFAULT_MESSAGE))
+        .when(activityService)
+        .touchActivityOrConflict(riaSkey, UPDATE_TS);
+
+    assertThrows(
+        ca.bc.gov.oracleapi.exception.EditConflictException.class,
+        () -> testResultService.assignGerminatorTrays(requests));
+
+    verify(germinatorTrayRepository, never()).save(any());
+    verify(testResultRepository, never()).getGermTestResult(any());
+  }
+
+  @Test
+  void assignGerminatorTrays_locksActivitiesInKeyOrder() {
+    BigDecimal first = new BigDecimal("1");
+    BigDecimal second = new BigDecimal("2");
+    List<GerminatorTrayCreateDto> requests = List.of(
+        new GerminatorTrayCreateDto("G10", second, null, UPDATE_TS),
+        new GerminatorTrayCreateDto("G10", first, null, UPDATE_TS));
+
+    assertThrows(ResponseStatusException.class,
+        () -> testResultService.assignGerminatorTrays(requests));
+
+    var order = org.mockito.Mockito.inOrder(activityService, testRegimeRepository);
+    order.verify(activityService).touchActivityOrConflict(first, UPDATE_TS);
+    order.verify(activityService).touchActivityOrConflict(second, UPDATE_TS);
+    order.verify(testRegimeRepository).findAllGermTestActivityTypeCodes();
+  }
+
+  @Test
+  void assignGerminatorTrays_rejectsDuplicateActivitiesBeforeLocking() {
+    List<GerminatorTrayCreateDto> requests = List.of(
+        new GerminatorTrayCreateDto("G10", new BigDecimal("1"), null, UPDATE_TS),
+        new GerminatorTrayCreateDto("G10", new BigDecimal("1.0"), null, UPDATE_TS));
+
+    ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+        () -> testResultService.assignGerminatorTrays(requests));
+    assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+    verify(activityService, never()).touchActivityOrConflict(any(), any());
+  }
+
+  @Test
   void assignGerminatorTrays_shouldNotCommit_whenConflictsExist() {
     // Arrange for RTS type using riaSkey 881197
     String activityTypeCd = "RTS";
     BigDecimal riaSkey = new BigDecimal("881197");
     final List<GerminatorTrayCreateDto> requests =
         List.of(
-            new GerminatorTrayCreateDto(activityTypeCd, riaSkey, LocalDateTime.now().minusDays(1)));
+            new GerminatorTrayCreateDto(
+                activityTypeCd, riaSkey, LocalDateTime.now().minusDays(1), UPDATE_TS));
 
     ActivityEntity act = new ActivityEntity();
     act.setRiaKey(riaSkey);
@@ -461,7 +516,7 @@ class TestResultServiceTest {
     BigDecimal riaSkey = new BigDecimal("881900");
 
     List<GerminatorTrayCreateDto> requests =
-        List.of(new GerminatorTrayCreateDto(activityTypeCd, riaSkey, null));
+        List.of(new GerminatorTrayCreateDto(activityTypeCd, riaSkey, null, UPDATE_TS));
 
     // testRegimeRepository does NOT include the activity type -> not a germ test
     when(testRegimeRepository.findAllGermTestActivityTypeCodes()).thenReturn(List.of("G10", "G20"));
@@ -492,7 +547,7 @@ class TestResultServiceTest {
     BigDecimal riaSkey = new BigDecimal("881901");
 
     List<GerminatorTrayCreateDto> requests =
-        List.of(new GerminatorTrayCreateDto(activityTypeCd, riaSkey, null));
+        List.of(new GerminatorTrayCreateDto(activityTypeCd, riaSkey, null, UPDATE_TS));
 
     // activity type is recognised as a germ test
     when(testRegimeRepository.findAllGermTestActivityTypeCodes())
@@ -525,7 +580,7 @@ class TestResultServiceTest {
     BigDecimal riaSkey = new BigDecimal("881902");
 
     List<GerminatorTrayCreateDto> requests =
-        List.of(new GerminatorTrayCreateDto(activityTypeCd, riaSkey, null));
+        List.of(new GerminatorTrayCreateDto(activityTypeCd, riaSkey, null, UPDATE_TS));
 
     // activity type is recognised
     when(testRegimeRepository.findAllGermTestActivityTypeCodes())
@@ -1240,6 +1295,28 @@ class TestResultServiceTest {
   }
 
   @Test
+  @DisplayName("getGerminationTestHeader derives Reps out of tolerance (#2915)")
+  void getGerminationTestHeader_derivesRepsOutOfTolerance() {
+    BigDecimal riaKey = new BigDecimal("1234567890");
+    when(testResultRepository.findGerminationTestHeaderByRiaKey(riaKey))
+        .thenReturn(Optional.of(createHeaderDto(riaKey)));
+    when(testRepGermRepository.findByRiaKeyOrderByReplicateNumber(riaKey)).thenReturn(List.of(
+        makeReplicate(riaKey, 1, 100), makeReplicate(riaKey, 2, 100),
+        makeReplicate(riaKey, 3, 100), makeReplicate(riaKey, 4, 100)));
+    GermCountEntity counts = new GermCountEntity();
+    when(germCountRepository.findById(riaKey)).thenReturn(Optional.of(counts));
+    when(germCountMapper.buildSlots(counts)).thenReturn(List.of(new GermCountSlotDto(
+        1, null, LocalDate.parse("2026-04-17"), 2, 89, 95, 97, 99, null)));
+    // Looked up by activity type, category, species and the test end, at the exact average.
+    when(testResultRepository.findTolerancePct(eq("G64"), eq("TST"), eq("SX"),
+        eq(LocalDateTime.parse("2026-04-18T16:00:00")),
+        argThat(avg -> avg.compareTo(new BigDecimal("95")) == 0)))
+        .thenReturn(List.of(new BigDecimal("8")));
+
+    assertEquals("#1", testResultService.getGerminationTestHeader(riaKey).repsOutOfTolerance());
+  }
+
+  @Test
   @DisplayName("getGerminationTestHeader should throw 404 when riaKey is not found")
   void getGerminationTestHeader_shouldThrowNotFound() {
     BigDecimal riaKey = new BigDecimal("9999999999");
@@ -1315,7 +1392,8 @@ class TestResultServiceTest {
         "64132", // seedlotNumber
         null, // familyLotNumber
         "SX", // vegetationState
-        null // dayZero
+        null, // dayZero
+        null // repsOutOfTolerance
         );
   }
 
@@ -1486,7 +1564,7 @@ class TestResultServiceTest {
         RIA_KEY, "G23", null, null, "STD", null, null, 0, 0, null, -1, null,
         null, null, null, null, null, null, null, 21, "DY", null, null, null,
         null, null, null, null, null, null, null, null, "RTS", TST_TS, RIA_TS,
-        null, null, null, null, null);
+        null, null, null, null, null, null);
   }
 
   private void mockHappyPathRepos() {
@@ -1571,6 +1649,11 @@ class TestResultServiceTest {
 
     testResultService.updateGerminationTest(RIA_KEY, updateDto(false, false, begin, null, null));
 
+    var order = org.mockito.Mockito.inOrder(activityRepository, testResultRepository);
+    order.verify(activityRepository).updateGerminationTestActivity(
+        any(), any(), any(), any(), any(), any(), any(), any());
+    order.verify(testResultRepository).updateGerminationTestHeader(
+        any(), any(), any(), any(), any(), any(), any(), any(), any(), any());
     verify(testResultRepository).updateGerminationTestHeader(
         eq(RIA_KEY), eq(0), eq(0), isNull(), eq(0), eq(0),
         eq("A"), eq(LocalDate.of(2026, 4, 30)), eq("STD"), eq(TST_TS));
@@ -1677,6 +1760,9 @@ class TestResultServiceTest {
         .thenReturn(Optional.of(storedTest(0, "STD")));
     when(activityRepository.findById(RIA_KEY))
         .thenReturn(Optional.of(storedActivity()));
+    when(activityRepository.updateGerminationTestActivity(
+        any(), any(), any(), any(), any(), any(), any(), any()))
+        .thenReturn(1);
     when(testResultRepository.updateGerminationTestHeader(
         any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
         .thenReturn(0);
@@ -1695,9 +1781,6 @@ class TestResultServiceTest {
         .thenReturn(Optional.of(storedTest(0, "STD")));
     when(activityRepository.findById(RIA_KEY))
         .thenReturn(Optional.of(storedActivity()));
-    when(testResultRepository.updateGerminationTestHeader(
-        any(), any(), any(), any(), any(), any(), any(), any(), any(), any()))
-        .thenReturn(1);
     when(activityRepository.updateGerminationTestActivity(
         any(), any(), any(), any(), any(), any(), any(), any()))
         .thenReturn(0);
@@ -1862,7 +1945,7 @@ class TestResultServiceTest {
         RIA_KEY, "G23", null, null, "QA", null, null, 0, 0, null, -1, null,
         null, null, null, null, null, null, null, 21, "DY", null, null, null,
         QA_ENTRY, null, null, null, null, null, null, null, "RTS", TST_TS, RIA_TS,
-        null, null, null, null, null);
+        null, null, null, null, null, null);
   }
 
   private static GermCountSlotDto slot(int index, int day, int r1, int r2, int r3, int r4) {
@@ -1962,7 +2045,7 @@ class TestResultServiceTest {
         RIA_KEY, "G10", null, null, "QA", null, null, 0, 0, null, -1, null,
         null, null, null, null, null, null, null, 21, "DY", null, null, null,
         null, null, null, null, null, null, null, null, "RTS", TST_TS, RIA_TS,
-        null, null, null, null, null);
+        null, null, null, null, null, null);
     when(testResultRepository.findGerminationTestHeaderByRiaKey(RIA_KEY))
         .thenReturn(Optional.of(noEntry));
     when(testResultRepository.findByIdForUpdate(RIA_KEY)).thenReturn(Optional.of(openTest()));

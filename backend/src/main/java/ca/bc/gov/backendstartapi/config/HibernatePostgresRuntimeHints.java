@@ -4,6 +4,7 @@ import static org.springframework.aot.hint.MemberCategory.DECLARED_FIELDS;
 import static org.springframework.aot.hint.MemberCategory.INVOKE_DECLARED_CONSTRUCTORS;
 import static org.springframework.aot.hint.MemberCategory.INVOKE_PUBLIC_METHODS;
 
+import ca.bc.gov.backendstartapi.entity.audit.AuditRevisionListener;
 import java.util.stream.Stream;
 import org.hibernate.dialect.PostgreSQLDialect;
 import org.hibernate.dialect.PostgreSQLInetJdbcType;
@@ -52,6 +53,9 @@ public class HibernatePostgresRuntimeHints implements RuntimeHintsRegistrar {
             PostgreSQLJsonPGObjectJsonbType.class,
             PostgreSQLStructPGObjectJdbcType.class)
         .forEach(type -> reflection.registerType(type, INVOKE_DECLARED_CONSTRUCTORS));
+
+    // Envers creates the revision listener through its no-argument constructor.
+    reflection.registerType(AuditRevisionListener.class, INVOKE_DECLARED_CONSTRUCTORS);
   }
 
   private static void registerPostgres(ReflectionHints reflection) {

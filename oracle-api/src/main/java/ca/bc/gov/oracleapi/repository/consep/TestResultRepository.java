@@ -213,6 +213,7 @@ public interface TestResultRepository extends JpaRepository<TestResultEntity, Bi
             a.seedlotNumber,
             a.familyLotNumber,
             a.vegetationState,
+            null,
             null
     )
     FROM TestResultEntity tst
@@ -369,4 +370,30 @@ public interface TestResultRepository extends JpaRepository<TestResultEntity, Bi
       value = "DELETE FROM CONSEP.CNS_T_ASSIGND_GERM_LOC WHERE RIA_SKEY = :riaKey",
       nativeQuery = true)
   void deleteAssignedGermLocation(@Param("riaKey") BigDecimal riaKey);
+
+  /**
+   * Allowed spread between the highest and lowest replicate germination % (#2915, Confluence
+   * "Tolerance Query", plus the species filter its ORDER BY relies on): species-specific rows win
+   * over the all-species (null vegetation) row, then the earliest expiry.
+   */
+  @Query(
+      value = """
+          SELECT t.TOLERANCE_PCT
+            FROM CONSEP.CNS_T_TEST_TOLERANCE t
+           WHERE t.SEEDLOT_TEST_CODE = :seedlotTestCode
+             AND t.TEST_CATEGORY_CD = :testCategoryCd
+             AND (t.VEGETATION_ST = :vegetationSt OR t.VEGETATION_ST IS NULL)
+             AND :testEnd BETWEEN t.EFFECTIVE_DT AND NVL(t.EXPIRY_DT, DATE '9999-12-31')
+             AND t.AVG_RESULT_MIN_PCT <= :pct
+             AND t.AVG_RESULT_MAX_PCT >= :pct
+           ORDER BY t.VEGETATION_ST NULLS LAST, t.EXPIRY_DT
+          """,
+      nativeQuery = true)
+  // Every matching row, best first: the caller takes the first.
+  List<BigDecimal> findTolerancePct(
+      @Param("seedlotTestCode") String seedlotTestCode,
+      @Param("testCategoryCd") String testCategoryCd,
+      @Param("vegetationSt") String vegetationSt,
+      @Param("testEnd") LocalDateTime testEnd,
+      @Param("pct") BigDecimal pct);
 }

@@ -43,6 +43,7 @@ import ca.bc.gov.backendstartapi.dto.SeedlotFormOwnershipDto;
 import ca.bc.gov.backendstartapi.dto.SeedlotFormParentTreeSmpDto;
 import ca.bc.gov.backendstartapi.dto.SeedlotFormSubmissionDto;
 import ca.bc.gov.backendstartapi.dto.SeedlotFormSubmissionDtoClassB;
+import ca.bc.gov.backendstartapi.dto.SeedlotOverrideDto;
 import ca.bc.gov.backendstartapi.dto.SeedlotReviewElevationLatLongDto;
 import ca.bc.gov.backendstartapi.dto.SeedlotReviewGeoInformationDto;
 import ca.bc.gov.backendstartapi.dto.SeedlotReviewSeedPlanZoneDto;
@@ -126,6 +127,7 @@ import org.springframework.context.annotation.ImportRuntimeHints;
     SeedlotBclassFormDto.class,
     SeedlotFormCollectionDtoClassB.class,
     SeedlotFormSubmissionDtoClassB.class,
+    SeedlotOverrideDto.class,
     SeedlotCollectionGeometryDto.class,
     SeedlotApplicationPatchDto.class,
     SeedlotCreateDto.class,

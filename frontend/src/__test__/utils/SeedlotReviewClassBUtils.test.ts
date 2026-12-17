@@ -149,14 +149,12 @@ describe('SeedlotReviewClassB utils test', () => {
       expect(collectionDto.provenanceId).toBeNull();
     });
 
-    it('should preserve bec version and override fields from the seedlot', () => {
+    it('should preserve the bec version and send no override fields', () => {
       const seedlotWithBec = {
         ...richSeedlot,
         seedlot: {
           ...richSeedlot.seedlot,
-          becVersionId: 7,
-          becOverrideInd: true,
-          becOverrideComment: 'Mapped from adjacent unit'
+          becVersionId: 7
         }
       } as unknown as RichSeedlotType;
 
@@ -166,8 +164,9 @@ describe('SeedlotReviewClassB utils test', () => {
       ).seedlotFormCollectionDto;
 
       expect(collectionDto.becVersionId).toBe(7);
-      expect(collectionDto.becOverrideInd).toBe(true);
-      expect(collectionDto.becOverrideComment).toBe('Mapped from adjacent unit');
+      // Overrides live in spar.seedlot_override and are not part of the collection step.
+      expect(collectionDto).not.toHaveProperty('becOverrideInd');
+      expect(collectionDto).not.toHaveProperty('becOverrideComment');
     });
 
     it('should not send genetic worth, which B-class does not have', () => {

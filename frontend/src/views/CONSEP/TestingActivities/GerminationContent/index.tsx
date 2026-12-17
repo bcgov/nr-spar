@@ -8,7 +8,7 @@ import {
   FlexGrid, Row, Column, InlineNotification, TextInput, TextArea, Modal
 } from '@carbon/react';
 import {
-  Calculator, CheckmarkFilled, Humidity, Time
+  Calculator, Checkmark, CheckmarkFilled, Humidity, Time
 } from '@carbon/icons-react';
 
 import ROUTES from '../../../../routes/constants';
@@ -22,11 +22,13 @@ import {
 } from '../../../../types/consep/GerminationType';
 import useAutosave from '../../../../hooks/useAutosave';
 import useActivityConflict from '../hooks/useActivityConflict';
+import isEditConflict from '../hooks/isEditConflict';
 
 import Breadcrumbs from '../../../../components/Breadcrumbs';
 import PageTitle from '../../../../components/PageTitle';
 import StatusTag from '../../../../components/StatusTag';
 import SaveStatus from '../../../../components/CONSEP/SaveStatus';
+import EditConflictBanner from '../../../../components/CONSEP/EditConflictBanner';
 import SummaryGrid, { type SummaryColumn } from '../../../../components/CONSEP/SummaryGrid';
 import TestHistory from '../TestSearch/ToolbarControls/TestHistory';
 import ButtonGroup from '../ButtonGroup';
@@ -101,6 +103,8 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
   const [selectedSlot, setSelectedSlot] = useState<number | null>(null);
   const { isConflict, markConflict, clearConflict } = useActivityConflict();
   const [activityDates, setActivityDates] = useState<ActivityDatesType>({});
+  const [confirmComplete, setConfirmComplete] = useState(false);
+  const [isCompleting, setIsCompleting] = useState(false);
   const markDatesSavedRef = useRef<(v: ActivityDatesType) => void>(() => {});
   const flushDatesRef = useRef<() => Promise<boolean>>(() => Promise.resolve(true));
 
@@ -201,7 +205,6 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
 
   const headerLoaded = !!headerQuery.data;
   const headerCategory = headerQuery.data?.testCategoryCd;
-  const headerDayZero = headerQuery.data?.dayZero;
   // Hydrate replicates: API rows or category defaults (AC4). Same
   // set-state-then-markSaved discipline as the slots effect.
   useEffect(() => {
@@ -225,7 +228,7 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
     // Only the header fields used here: Calc rewrites the cached header, and rerunning on that
     // would put back the stale cached replicates over an Accept box just changed (#2756).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [replicatesQuery.isFetched, replicatesQuery.data, headerLoaded, headerCategory, headerDayZero]);
+  }, [replicatesQuery.isFetched, replicatesQuery.data, headerLoaded, headerCategory]);
 
   // A begin-date save returns a new dayZero (#2756): renumber the count days so the table
   // shows them right away; the autosave then stores the corrected day numbers.
@@ -249,7 +252,10 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
   // (#2841, same rule as #2784).
   const isCompleted = !!header?.testCompleteInd;
   const isAccepted = !!header?.acceptResultInd;
-  const isEditable = !isCompleted && !isAccepted && !isConflict;
+  // Completion locks UI interactions, but must not disable the autosave hooks:
+  // handleComplete flushes pending edits before rereading and completing.
+  const canAutosave = !isCompleted && !isAccepted && !isConflict;
+  const isEditable = canAutosave && !isCompleting;
 
   // Falls back to the first dated day, which covers both "nothing selected yet"
   // (AC2: the screen opens showing a day's abnormals) and "the selected day's
@@ -286,7 +292,7 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
     },
     onError: (error) => {
       // Other failures show as SaveStatus "Not saved", not as a toast.
-      if ((error as AxiosError).response?.status === 409) {
+      if (isEditConflict(error)) {
         markConflict();
       }
     }
@@ -302,7 +308,7 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
     onSave: async (data) => { await saveMutation.mutateAsync(data); },
     enabled:
       isHydrated
-      && isEditable
+      && canAutosave
       && replicates.length > 0
       && Object.keys(validationErrors).length === 0,
     conflict: isConflict,
@@ -411,7 +417,7 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
       queryClient.setQueryData(['test-replicates', riaKey], next);
     },
     onError: (error) => {
-      if ((error as AxiosError).response?.status === 409) {
+      if (isEditConflict(error)) {
         markConflict();
         return;
       }
@@ -443,6 +449,61 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
       return;
     }
     calcMutation.mutate();
+  };
+
+  // Complete PATCHes the header (the backend sets Test End to now when it is empty). Through the
+  // query cache so the dates rehydrate with that end date; nothing is pending, it all flushed.
+  const completeMutation = useMutation({
+    mutationFn: (fresh: GerminationTestHeaderType) => patchGerminationTest(riaKey ?? '', {
+      ...buildHeaderUpdate(fresh, activityDatesFromHeader(fresh)),
+      testCompleteInd: true
+    }),
+    onSuccess: (response) => {
+      headerRef.current = response;
+      setHeader(response);
+      queryClient.setQueryData(['germination-test-header', riaKey], response);
+      setIsCompleting(false);
+      setAlert(null);
+    },
+    onError: (error) => {
+      const axiosError = error as AxiosError<{ message?: string }>;
+      setIsCompleting(false);
+      if (axiosError.response?.status === 409) {
+        markConflict();
+        return;
+      }
+      setAlert({
+        isSuccess: false,
+        message: `Could not complete the test: ${axiosError.response?.data?.message ?? axiosError.message}`
+      });
+    }
+  });
+
+  // Out of tolerance only warns (#2915): there is no override box any more (#2682), so a hard
+  // block would leave such a test impossible to complete.
+  const handleComplete = async () => {
+    setIsCompleting(true);
+    if (
+      Object.keys(validationErrors).length > 0
+      || !(await flushDatesRef.current())
+      || !(await flush())
+    ) {
+      setIsCompleting(false);
+      setAlert({ isSuccess: false, message: 'Fix the errors on this test before completing it.' });
+      return;
+    }
+    // Reread: the tolerance is derived from the counts just saved.
+    const result = await headerQuery.refetch();
+    if (!result.data || result.isError) {
+      setIsCompleting(false);
+      setAlert({ isSuccess: false, message: 'Could not reload the test before completing it.' });
+      return;
+    }
+    if (result.data.repsOutOfTolerance) {
+      setConfirmComplete(true);
+    } else {
+      completeMutation.mutate(result.data);
+    }
   };
 
   // The modal saves the same RIA row (begin/end dates, update timestamp): this screen's
@@ -492,7 +553,7 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
     },
     onError: (error) => {
       const axiosError = error as AxiosError<{ message?: string }>;
-      if (axiosError.response?.status === 409) {
+      if (isEditConflict(error)) {
         markConflict();
         return;
       }
@@ -510,7 +571,7 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
     onSave: async (dates) => { await headerMutation.mutateAsync(dates); },
     enabled:
       !!header
-      && isEditable
+      && canAutosave
       && Object.keys(activityDateErrors).length === 0
   });
   // Same latest-ref pattern as markSavedRef above, for the header effect.
@@ -550,8 +611,18 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
       size: 'lg',
       icon: Calculator,
       // Recalculating stays open on a completed test; accepting locks it (#2756).
-      disabled: isAccepted || isConflict || calcMutation.isPending || acceptMutation.isPending,
+      disabled: isAccepted || isConflict || isCompleting || calcMutation.isPending || acceptMutation.isPending,
       action: handleCalculate
+    },
+    {
+      id: 'germination-complete',
+      text: 'Complete test',
+      kind: 'tertiary',
+      size: 'lg',
+      icon: Checkmark,
+      disabled: isCompleted || isAccepted || isConflict || isCompleting || completeMutation.isPending
+        || calcMutation.isPending || acceptMutation.isPending,
+      action: handleComplete
     },
     // Business rule: the dryback screen is for G64 tests only.
     ...(header?.activityTypeCd === 'G64' ? [{
@@ -562,7 +633,7 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
       icon: Humidity,
       // Same lock as Calc: it moves the test's dates, so not once accepted, nor while
       // a Calc or Accept toggle is still working from the current dates.
-      disabled: isAccepted || isConflict || calcMutation.isPending || acceptMutation.isPending,
+      disabled: isAccepted || isConflict || isCompleting || calcMutation.isPending || acceptMutation.isPending,
       action: openDryback
     }] : []),
     {
@@ -577,6 +648,7 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
 
   return (
     <FlexGrid className="consep-germination-content">
+      {isConflict && <EditConflictBanner onReload={handleReloadOnConflict} />}
       {alert?.message && (
         <InlineNotification
           lowContrast
@@ -623,6 +695,26 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
               />
             )}
           </Modal>
+          <Modal
+            open={confirmComplete}
+            danger
+            size="sm"
+            modalHeading="Replicates out of tolerance"
+            primaryButtonText="Complete anyway"
+            secondaryButtonText="Cancel"
+            onRequestClose={() => {
+              setConfirmComplete(false);
+              setIsCompleting(false);
+            }}
+            onRequestSubmit={() => {
+              setConfirmComplete(false);
+              completeMutation.mutate(headerRef.current!);
+            }}
+          >
+            <p>
+              {`Replicate(s) ${header.repsOutOfTolerance ?? ''} are out of tolerance. Complete the test anyway?`}
+            </p>
+          </Modal>
           {showDryback && riaKey && (
             <DrybackModal
               riaKey={riaKey}
@@ -641,7 +733,12 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
               {isCompleted && <StatusTag type="Completed" renderIcon={CheckmarkFilled} />}
               {isAccepted && <StatusTag type="Accepted" renderIcon={CheckmarkFilled} />}
             </>
-            <SaveStatus status={saveStatus} onRetry={flush} onReload={handleReloadOnConflict} />
+            <SaveStatus
+              status={saveStatus}
+              onRetry={flush}
+              onReload={handleReloadOnConflict}
+              compactConflict
+            />
           </Row>
           <Row className="consep-germination-content-summary">
             <SummaryGrid
@@ -652,8 +749,8 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
           </Row>
           {/* The Figma result panel, between the summary and the tables: a row of
               small fields over the comments, drawn with the moisture screen's input
-              style. Only GV and PV are in scope (#2756); Category, Rank, Reps out of
-              tolerance and Germinator ID join this row in their own tickets. */}
+              style. GV and PV (#2756), Reps out of tolerance (#2915); Category, Rank and
+              Germinator ID join this row in their own tickets. */}
           <Row className="consep-germination-content-results">
             <Column>
               <div className="germ-result-panel">
@@ -672,6 +769,15 @@ const GerminationTestContent = ({ riaKey }: { riaKey?: string }) => {
                       id="germ-header-pv"
                       labelText="PV"
                       value={formatPeakValue(header.peakValueGrmPct, header.peakValueNoDays)}
+                      readOnly
+                      size="sm"
+                    />
+                  </div>
+                  <div className="germ-result-field germ-result-field-wide">
+                    <TextInput
+                      id="germ-header-reps-out-of-tolerance"
+                      labelText="Reps out of tolerance"
+                      value={header.repsOutOfTolerance ?? ''}
                       readOnly
                       size="sm"
                     />

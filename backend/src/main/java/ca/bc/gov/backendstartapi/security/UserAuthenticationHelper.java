@@ -22,7 +22,8 @@ public class UserAuthenticationHelper {
   public Optional<UserInfo> getUserInfo() {
     Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 
-    if (authentication.isAuthenticated()) {
+    // Null outside a request (scheduled jobs, startup, Envers revisions with no user).
+    if (authentication != null && authentication.isAuthenticated()) {
       if (authentication.getPrincipal() instanceof Jwt jwtPrincipal) {
         // Provider IDIR or BCeID & username. IDIR-MFA reports itself as azureidir.
         IdentityProvider provider =

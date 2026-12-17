@@ -30,6 +30,7 @@ import ca.bc.gov.backendstartapi.dto.SeedlotFormSmpParentOutsideDto;
 import ca.bc.gov.backendstartapi.dto.SeedlotFormSubmissionDto;
 import ca.bc.gov.backendstartapi.dto.SeedlotFormSubmissionDtoClassB;
 import ca.bc.gov.backendstartapi.dto.SeedlotManagementBreedingValueDto;
+import ca.bc.gov.backendstartapi.dto.SeedlotOverrideDto;
 import ca.bc.gov.backendstartapi.dto.SeedlotSaveInMemoryDto;
 import ca.bc.gov.backendstartapi.dto.SeedlotStatusResponseDto;
 import ca.bc.gov.backendstartapi.dto.oracle.AreaOfUseDto;
@@ -157,6 +158,8 @@ public class SeedlotService {
   private final FeatureFlagConfig featureFlagConfig;
 
   private final BclassAreaOfUseService bclassAreaOfUseService;
+
+  private final SeedlotOverrideService seedlotOverrideService;
 
   /**
    * Creates a Seedlot in the database.
@@ -1432,9 +1435,17 @@ public class SeedlotService {
 
     List<SeedPlanZoneDto> aouSpzList = loadBclassAouSpzList(seedlotNumber);
 
+    List<SeedlotOverrideDto> overrides = seedlotOverrideService.getOverrides(seedlotNumber);
+
     SparLog.info("B-class form info assembled for seedlot {}", seedlotNumber);
     return new SeedlotBclassFormDto(
-        collectionStep, ownershipStep, interimStep, extractionStep, geometryDto, aouSpzList);
+        collectionStep,
+        ownershipStep,
+        interimStep,
+        extractionStep,
+        geometryDto,
+        aouSpzList,
+        overrides);
   }
 
   /**
@@ -1497,6 +1508,9 @@ public class SeedlotService {
     String userId = loggedUserService.getLoggedUserId();
     seedlotCollectionGeometryService.saveOrUpdate(
         seedlot, col.collectionGeometryGeoJson(), userId);
+
+    // Overrides: updated in place, added or removed to match the form.
+    seedlotOverrideService.applyOverrides(seedlot, form.overrides(), userId);
 
     if (currentStatus.equals("PND") || currentStatus.equals("INC")) {
       setSeedlotDeclaredInfo(seedlot);

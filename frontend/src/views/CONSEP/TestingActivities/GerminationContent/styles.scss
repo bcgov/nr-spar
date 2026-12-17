@@ -145,6 +145,11 @@
     width: 6rem;
   }
 
+  // Its label is longer than the others'.
+  .germ-result-field-wide {
+    width: 10rem;
+  }
+
   // Moisture gives its one result table 2rem above and below; here two tables
   // share it.
   .consep-germination-content-table {

@@ -7,6 +7,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.StringJoiner;
+import java.util.function.Function;
 
 /**
  * Legacy CONSEP germination calculations (issue #2756), verified against stored legacy results.
@@ -85,6 +87,24 @@ final class GerminationMetrics {
       return new Q(num.multiply(o.num), den.multiply(o.den));
     }
 
+    Q minus(Q o) {
+      return plus(new Q(o.num.negate(), o.den));
+    }
+
+    Q abs() {
+      return new Q(num.abs(), den.abs());
+    }
+
+    static Q of(BigDecimal value) {
+      return value.scale() >= 0
+          ? new Q(value.unscaledValue(), BigInteger.TEN.pow(value.scale()))
+          : new Q(value.toBigIntegerExact(), BigInteger.ONE);
+    }
+
+    BigDecimal toBigDecimal() {
+      return new BigDecimal(num).divide(new BigDecimal(den), SCALE, RoundingMode.HALF_EVEN);
+    }
+
     int compareTo(Q o) {
       return num.multiply(o.den).compareTo(o.num.multiply(den));
     }
@@ -150,6 +170,68 @@ final class GerminationMetrics {
     }
     Q gv = finalCumulative.times(peakCumulative).times(Q.of(1, (long) lastDay * peakDay));
     return new Result(finalCumulative.cint(), gv.cint(), peakCumulative.cint(), peakDay);
+  }
+
+  /**
+   * The "Reps out of tolerance" field (#2915, Confluence "Tolerance Query"): when the spread
+   * between the highest and lowest accepted replicate germination % exceeds the tolerance, the
+   * replicate(s) furthest from the test average, e.g. "#1" or "#1,#3" on a tie. Exact fractions,
+   * no rounding, so ties are real ties.
+   *
+   * @param countsPerDay per day, the four replicate counts (null = not counted, counts as 0)
+   * @param totalSeeds the four replicates' seed totals (null or 0 = replicate not in use)
+   * @param accepted the four replicates' accept flags; rejected replicates are left out
+   * @param tolerancePct looks up the allowed spread for the test average %, null when none applies
+   * @return the replicate numbers, or null when within tolerance, fewer than two replicates are
+   *     accepted, or no tolerance applies
+   */
+  static String repsOutOfTolerance(List<Integer[]> countsPerDay, Integer[] totalSeeds,
+      boolean[] accepted, Function<BigDecimal, BigDecimal> tolerancePct) {
+    Q[] pct = new Q[4];
+    int reps = 0;
+    Q sum = Q.ZERO;
+    for (int r = 0; r < 4; r++) {
+      if (!accepted[r] || totalSeeds[r] == null || totalSeeds[r] <= 0) {
+        continue;
+      }
+      long germinated = 0;
+      for (Integer[] counts : countsPerDay) {
+        germinated += counts[r] == null ? 0 : counts[r];
+      }
+      pct[r] = Q.of(germinated * 100L, totalSeeds[r]);
+      sum = sum.plus(pct[r]);
+      reps++;
+    }
+    if (reps < 2) {
+      return null;
+    }
+    Q average = sum.times(Q.of(1, reps));
+    BigDecimal tolerance = tolerancePct.apply(average.toBigDecimal());
+    if (tolerance == null) {
+      return null;
+    }
+    Q low = null;
+    Q high = null;
+    Q furthest = Q.ZERO;
+    for (Q p : pct) {
+      if (p == null) {
+        continue;
+      }
+      low = low == null || p.compareTo(low) < 0 ? p : low;
+      high = high == null || p.compareTo(high) > 0 ? p : high;
+      Q distance = p.minus(average).abs();
+      furthest = distance.compareTo(furthest) > 0 ? distance : furthest;
+    }
+    if (high.minus(low).compareTo(Q.of(tolerance)) <= 0) {
+      return null;
+    }
+    StringJoiner out = new StringJoiner(",");
+    for (int r = 0; r < 4; r++) {
+      if (pct[r] != null && pct[r].minus(average).abs().compareTo(furthest) == 0) {
+        out.add("#" + (r + 1));
+      }
+    }
+    return out.toString();
   }
 
   /**

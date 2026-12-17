@@ -26,7 +26,7 @@ x-frontend: &frontend
 services:
   database:
     container_name: database
-    image: postgis/postgis:18-master
+    image: postgis/postgis:19-master
     environment:
       <<: *postgres-vars
     volumes:
@@ -92,7 +92,7 @@ services:
       CYPRESS_PASSWORD: ${CYPRESS_PASSWORD}
       # Read by cypress.config.ts (loadEnv); the root .env isn't mounted into this container.
       VITE_KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID}
-    image: cypress/included:16.5.0
+    image: cypress/included:16.5.1
     profiles: ["cypress"]
     user: root
     volumes: ["./frontend:/app"]
