@@ -59,7 +59,7 @@ Login needs the SSO client id, which isn't kept in the repository: ask the team 
 put it in a `.env` file as `VITE_KEYCLOAK_CLIENT_ID`. The app then signs in against the
 BC Gov SSO dev realm. To use another realm, also set `VITE_KEYCLOAK_ISSUER`.
 `docker compose` reads `KEYCLOAK_CLIENT_ID` and `KEYCLOAK_ISSUER_URI` from a `.env` file next to
-`docker-compose.yml`; use the test realm there, since the test Oracle API only accepts its tokens.
+`docker-compose.yml`.
 
 To enable Seedlot B locally, add `VITE_SEEDLOT_B_ENABLED=true` to a `.env` file.
 

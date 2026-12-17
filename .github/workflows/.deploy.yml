@@ -8,7 +8,7 @@ on:
 
       ### Typical / recommended
       environment:
-        description: GitHub environment; dev (PRs), test or prod
+        description: GitHub/OpenShift environment; usually PR number, test or prod
         default: ""
         type: string
       tag:
@@ -52,10 +52,7 @@ permissions: {}
 jobs:
   init:
     name: Deploy (init)
-    environment:
-      name: ${{ inputs.environment }}
-      # No deployment messages on PRs
-      deployment: ${{ inputs.environment != 'dev' }}
+    environment: ${{ inputs.environment }}
     outputs:
       triggered: ${{ steps.trigger.outputs.triggered }}
     runs-on: ubuntu-26.04
@@ -116,10 +113,7 @@ jobs:
 
   deploy:
     name: Deploy
-    environment:
-      name: ${{ inputs.environment }}
-      # No deployment messages on PRs
-      deployment: ${{ inputs.environment != 'dev' }}
+    environment: ${{ inputs.environment }}
     needs: [init]
     runs-on: ubuntu-26.04
     timeout-minutes: 10

@@ -14,7 +14,7 @@ x-frontend: &frontend
   environment:
     VITE_SERVER_URL: http://localhost:8090
     VITE_ORACLE_SERVER_URL: https://nr-spar-test-oracle-api.apps.silver.devops.gov.bc.ca
-    # KEYCLOAK_* come from .env (not committed). The test Oracle API only accepts test-realm tokens.
+    # KEYCLOAK_* come from .env (not committed).
     VITE_KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER_URI}
     VITE_KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID}
     LOG_LEVEL: debug
@@ -90,6 +90,8 @@ services:
       CYPRESS_baseUrl: http://frontend:3000
       CYPRESS_USERNAME: LOAD-3-TEST
       CYPRESS_PASSWORD: ${CYPRESS_PASSWORD}
+      # Read by cypress.config.ts (loadEnv); the root .env isn't mounted into this container.
+      VITE_KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID}
     image: cypress/included:16.5.0
     profiles: ["cypress"]
     user: root

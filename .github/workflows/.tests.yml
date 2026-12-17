@@ -8,7 +8,7 @@ on:
 
       ### Typical / recommended
       environment:
-        description: GitHub environment of the deployment under test; dev (PRs), test or prod
+        description: GitHub environment of the deployment under test; test or prod, omit for PRs (repo-level values)
         default: ""
         type: string
       target:
@@ -45,7 +45,7 @@ jobs:
       CYPRESS_LOGIN_SERVICE: ${{ vars.CYPRESS_LOGIN_SERVICE }}
       VITE_SERVER_URL: https://${{ github.event.repository.name }}-${{ inputs.target }}-backend.apps.silver.devops.gov.bc.ca
       VITE_ORACLE_SERVER_URL: https://nr-spar-${{ inputs.target }}-oracle-api.apps.silver.devops.gov.bc.ca
-      # Must match the deployment under test.
+      # Must match the backend under test; PR uses dev realm and test uses test.
       VITE_KEYCLOAK_ISSUER: ${{ vars.KEYCLOAK_ISSUER_URI }}
       VITE_KEYCLOAK_CLIENT_ID: ${{ vars.KEYCLOAK_CLIENT_ID }}
       VITE_ZONE: TEST

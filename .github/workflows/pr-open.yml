@@ -36,7 +36,6 @@ jobs:
     secrets: inherit
     uses: ./.github/workflows/.deploy.yml
     with:
-      environment: dev
       db-memory-request: 100Mi
       db-pvc-size: 192Mi
       min-replicas: 1
@@ -49,8 +48,6 @@ jobs:
     needs: [deploys]
     secrets: inherit
     uses: ./.github/workflows/.tests.yml
-    with:
-      environment: dev
 
   # ==========================================================================
   # WARNING: This job acts as the required merge gate for this workflow.
