@@ -18,11 +18,16 @@ Given('BC Gov SSO sign-in is stubbed', () => {
 });
 
 Then('I am sent to BC Gov SSO with the {string} identity provider', (idpHint: string) => {
-  cy.wait('@ssoAuthorize').its('request.url').should((url: string) => {
-    const params = new URL(url).searchParams;
-    expect(params.get('kc_idp_hint')).to.eq(idpHint);
-    expect(params.get('client_id')).to.eq('spar-seed-planning-and-registry-application-6734');
-    expect(params.get('code_challenge_method')).to.eq('S256');
+  cy.env(['KEYCLOAK_CLIENT_ID']).then((env) => {
+    if (!env.KEYCLOAK_CLIENT_ID) {
+      throw new Error('Missing Cypress env var: KEYCLOAK_CLIENT_ID (set VITE_KEYCLOAK_CLIENT_ID)');
+    }
+    cy.wait('@ssoAuthorize').its('request.url').should((url: string) => {
+      const params = new URL(url).searchParams;
+      expect(params.get('kc_idp_hint')).to.eq(idpHint);
+      expect(params.get('client_id')).to.eq(env.KEYCLOAK_CLIENT_ID);
+      expect(params.get('code_challenge_method')).to.eq('S256');
+    });
   });
 });
 
