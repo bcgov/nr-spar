@@ -39,8 +39,19 @@ if [ ${ATTEMPTS} -eq 0 ]; then
   exit 1
 fi
 
-# Follow
-oc logs -l job-name=${RUN_JOB} --tail=50 --follow
+# Follow. The pod existing does not mean its container has started: `oc logs` fails
+# with "is waiting to start: ContainerCreating" until it has, so retry. Don't go back to
+# `oc wait --for=condition=ready pod` - a pod that finishes quickly never becomes ready.
+ATTEMPTS=90
+until oc logs -l job-name=${RUN_JOB} --tail=50 --follow; do
+  ATTEMPTS=$((ATTEMPTS - 1))
+  if [ ${ATTEMPTS} -le 0 ]; then
+    echo "Could not follow logs for ${RUN_JOB}."
+    oc describe job/${RUN_JOB}
+    exit 1
+  fi
+  sleep 2
+done
 
 # Verify successful completion against the job, not the pod phase: a pod that
 # finishes quickly never satisfies condition=ready, and its phase is racy.
