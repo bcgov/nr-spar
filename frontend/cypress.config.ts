@@ -1,4 +1,5 @@
 import { defineConfig } from 'cypress';
+import { loadEnv } from 'vite';
 import codeCoverageTask from '@cypress/code-coverage/task';
 import cypressSplit from 'cypress-split';
 import { addCucumberPreprocessorPlugin } from '@badeball/cypress-cucumber-preprocessor';
@@ -18,7 +19,9 @@ export default defineConfig({
     supportFile: 'cypress/support/commands.ts',
     env: {
       idirLoginUrl: 'https://logontest7.gov.bc.ca',
-      businessBceIdLoginUrl: 'https://logontest7.gov.bc.ca'
+      businessBceIdLoginUrl: 'https://logontest7.gov.bc.ca',
+      // The client id the app under test runs with: process env (CI) or .env (local).
+      KEYCLOAK_CLIENT_ID: loadEnv('development', __dirname, 'VITE_').VITE_KEYCLOAK_CLIENT_ID
     },
     specPattern: [
       // Cucumber feature files

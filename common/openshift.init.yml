@@ -12,6 +12,12 @@ parameters:
     required: true
   - name: FORESTCLIENTAPI_KEY
     required: true
+  - name: KEYCLOAK_ISSUER_URI
+    description: BC Gov SSO (Keycloak) standard realm issuer for this environment
+    required: true
+  - name: KEYCLOAK_CLIENT_ID
+    description: BC Gov SSO (Keycloak) client id of the SPAR integration
+    required: true
   - name: ORACLE_HOST
     description: Oracle database host
     required: true
@@ -82,6 +88,15 @@ objects:
         app: ${NAME}-${ZONE}
     stringData:
       forest-client-api-key: ${FORESTCLIENTAPI_KEY}
+  - apiVersion: v1
+    kind: Secret
+    metadata:
+      name: ${NAME}-${ZONE}-keycloak
+      labels:
+        app: ${NAME}-${ZONE}
+    stringData:
+      keycloak-client-id: ${KEYCLOAK_CLIENT_ID}
+      keycloak-issuer-uri: ${KEYCLOAK_ISSUER_URI}
   - apiVersion: networking.k8s.io/v1
     kind: NetworkPolicy
     metadata:

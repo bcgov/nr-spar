@@ -55,10 +55,15 @@ can be checked and you can use `npm run lint --fix` to fix small issues.
 Now that your environment is all set up, we can run the application.
 To do that, first you need to install required dependencies.
 
-Login needs the SSO client id in a `.env` file:
-`VITE_KEYCLOAK_CLIENT_ID=spar-seed-planning-and-registry-application-6734`.
-The app then signs in against the BC Gov SSO dev realm. To use another realm, also set
-`VITE_KEYCLOAK_ISSUER`. `docker compose` sets both (test realm).
+Login needs the SSO client id, which isn't kept in the repository: ask the team for it and
+put it in a `.env` file as `VITE_KEYCLOAK_CLIENT_ID`. The app then signs in against the
+BC Gov SSO dev realm. To use another realm, also set `VITE_KEYCLOAK_ISSUER`.
+`docker compose` reads `KEYCLOAK_CLIENT_ID` and `KEYCLOAK_ISSUER_URI` from a `.env` file next to
+`docker-compose.yml`. With the current Compose API URLs, set
+ `KEYCLOAK_ISSUER_URI` to test SSO and use the matching test-realm client ID. Both the frontend 
+ and backend call the test Oracle API, which rejects dev-realm tokens. To use dev SSO, also 
+ change both Oracle API URLs to a deployment that trusts dev. Frontend and both apis must be 
+ pointing to the same sso Instance.
 
 To enable Seedlot B locally, add `VITE_SEEDLOT_B_ENABLED=true` to a `.env` file.
 
