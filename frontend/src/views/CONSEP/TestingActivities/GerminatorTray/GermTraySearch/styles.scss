@@ -1,0 +1,37 @@
+@use '@bcgov-nr/nr-theme/design-tokens/variables.scss' as vars;
+
+.germ-tray-search {
+  .germ-tray-id-inputs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+
+    legend {
+      inline-size: 100%;
+    }
+
+    .#{vars.$bcgov-prefix}--form-item {
+      inline-size: 4.5rem;
+      flex: none;
+    }
+  }
+
+  .germ-tray-lot-input {
+    flex: 1 1 8rem;
+    min-width: 7rem;
+  }
+
+  .germ-tray-date-input {
+    & .#{vars.$bcgov-prefix}--date-picker.#{vars.$bcgov-prefix}--date-picker--single,
+    & .#{vars.$bcgov-prefix}--date-picker-container,
+    & input.#{vars.$bcgov-prefix}--date-picker__input {
+      inline-size: 100%;
+      min-inline-size: 9rem;
+    }
+  }
+
+  .germ-tray-range-error {
+    color: var(--#{vars.$bcgov-prefix}-text-error);
+    padding-top: 0.5rem;
+  }
+}

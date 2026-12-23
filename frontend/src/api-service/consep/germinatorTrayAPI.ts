@@ -7,6 +7,8 @@ import {
   GermTrayCreateResponseType,
   GermTrayDeleteContentType,
   GermTrayType,
+  GermTraySearchRequest,
+  GermTraySearchResultType,
   GerminatorIdAssignResponseDto
 } from '../../types/consep/GerminatorTrayType';
 
@@ -25,6 +27,12 @@ export const getGerminatorTraysByIds = (
   const url = `${ApiConfig.germinatorTrays}?ids=${germinatorTrayIds.join(',')}`;
   return api.get(url).then((res: { data: GermTrayType[] }) => res.data);
 };
+
+export const searchGerminatorTrays = (
+  request: GermTraySearchRequest
+): Promise<GermTraySearchResultType[]> => api
+  .post(`${ApiConfig.germinatorTrays}/search`, request)
+  .then((res: { data: GermTraySearchResultType[] }) => res.data);
 
 /** Optimistic lock on the tray's `revisionCount`: a stale one returns 409. */
 export const assignGerminatorId = (
