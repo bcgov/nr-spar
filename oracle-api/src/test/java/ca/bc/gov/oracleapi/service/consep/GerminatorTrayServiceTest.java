@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -24,7 +27,9 @@ import ca.bc.gov.oracleapi.repository.consep.GerminationTrayContentsRepository;
 import ca.bc.gov.oracleapi.repository.consep.GerminatorTrayRepository;
 import ca.bc.gov.oracleapi.repository.consep.TestResultRepository;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.IntStream;
@@ -633,6 +638,27 @@ class GerminatorTrayServiceTest {
   }
 
   /*---------------------- Search germinator trays ---------------------------------*/
+  private static GerminatorTraySearchRequestDto req(
+      List<Integer> ids, List<String> types, List<String> acts, LocalDate from, LocalDate to,
+      LocalDate entryFrom, LocalDate entryTo) {
+    return new GerminatorTraySearchRequestDto(ids, types, acts, null, null, null, null, from, to,
+        entryFrom, entryTo, null, null, null, null);
+  }
+
+  private void stubSearch(List<GerminatorTraySearchResponseDto> rows) {
+    when(germinatorTrayRepository.searchGerminatorTrays(
+        anyBoolean(), any(), anyBoolean(), any(), anyBoolean(), any(), anyBoolean(), any(), any(),
+        any(), anyBoolean(), any(), any(), anyBoolean(), any(), any(), anyBoolean(), any(), any(),
+        anyBoolean(), any(), any(), anyBoolean(), any(), any())).thenReturn(rows);
+  }
+
+  private void verifyNeverSearched() {
+    verify(germinatorTrayRepository, never()).searchGerminatorTrays(
+        anyBoolean(), any(), anyBoolean(), any(), anyBoolean(), any(), anyBoolean(), any(), any(),
+        any(), anyBoolean(), any(), any(), anyBoolean(), any(), any(), anyBoolean(), any(), any(),
+        anyBoolean(), any(), any(), anyBoolean(), any(), any());
+  }
+
   @Test
   void searchGerminatorTrays_shouldThrowBadRequest_whenOpenSearch() {
     GerminatorTraySearchRequestDto request = new GerminatorTraySearchRequestDto("   ", "   ");
@@ -644,48 +670,101 @@ class GerminatorTrayServiceTest {
 
     assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
     assertEquals("At least one search criterion is required", ex.getReason());
+    verifyNeverSearched();
+  }
 
-    verify(germinatorTrayRepository, never()).searchGerminatorTrays(any(), any(), any());
+  @Test
+  void searchGerminatorTrays_shouldThrowBadRequest_whenOnlyEmptyLists() {
+    GerminatorTraySearchRequestDto request =
+        req(List.of(), List.of(" "), new ArrayList<>(), null, null, null, null);
+
+    ResponseStatusException ex =
+        assertThrows(
+            ResponseStatusException.class,
+            () -> germinatorTrayService.searchGerminatorTrays(request));
+
+    assertEquals("At least one search criterion is required", ex.getReason());
+    verifyNeverSearched();
+  }
+
+  @Test
+  void searchGerminatorTrays_shouldRejectHalfOpenDateRange() {
+    GerminatorTraySearchRequestDto request =
+        req(null, null, null, LocalDate.of(2025, 3, 1), null, null, null);
+
+    ResponseStatusException ex =
+        assertThrows(
+            ResponseStatusException.class,
+            () -> germinatorTrayService.searchGerminatorTrays(request));
+
+    assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+    assertTrue(ex.getReason().startsWith("actualStartDate"));
+    verifyNeverSearched();
+  }
+
+  @Test
+  void searchGerminatorTrays_shouldRejectReversedDateRange() {
+    GerminatorTraySearchRequestDto request =
+        req(null, null, null, null, null, LocalDate.of(2025, 3, 5), LocalDate.of(2025, 3, 1));
+
+    ResponseStatusException ex =
+        assertThrows(
+            ResponseStatusException.class,
+            () -> germinatorTrayService.searchGerminatorTrays(request));
+
+    assertTrue(ex.getReason().startsWith("germinatorEntry"));
+    verifyNeverSearched();
+  }
+
+  @Test
+  void searchGerminatorTrays_shouldPassListsAndInclusiveDatesThrough() {
+    GerminatorTraySearchRequestDto request =
+        req(List.of(1311, 1312), List.of("G10"), List.of("G11"), LocalDate.of(2025, 3, 1),
+            LocalDate.of(2025, 3, 31), null, null);
+    stubSearch(List.of());
+
+    germinatorTrayService.searchGerminatorTrays(request);
+
+    verify(germinatorTrayRepository).searchGerminatorTrays(
+        eq(false), eq(List.of(1311, 1312)), eq(false), eq(List.of("G10")), eq(false),
+        eq(List.of("G11")), eq(true), isNull(), isNull(), isNull(), eq(false), isNull(), isNull(),
+        eq(false), eq(LocalDate.of(2025, 3, 1).atStartOfDay()),
+        eq(LocalDate.of(2025, 4, 1).atStartOfDay()), eq(true), any(), any(), eq(true), any(),
+        any(), eq(true), any(), any());
   }
 
   @Test
   void searchGerminatorTrays_shouldSearchBySeedlotOnly() {
     GerminatorTraySearchRequestDto request = new GerminatorTraySearchRequestDto("30350", null);
-
     GerminatorTraySearchResponseDto row =
         new GerminatorTraySearchResponseDto(
-            1311,
-            "G10",
-            LocalDateTime.of(2025, 3, 12, 0, 0),
-            LocalDateTime.of(2025, 3, 11, 15, 26),
-            0L,
-            2,
-            "4");
-
-    when(germinatorTrayRepository.searchGerminatorTrays("30350", null, null))
-        .thenReturn(List.of(row));
+            1311, "G10", LocalDateTime.of(2025, 3, 12, 0, 0),
+            LocalDateTime.of(2025, 3, 11, 15, 26), 0L, 2, "4");
+    stubSearch(List.of(row));
 
     List<GerminatorTraySearchResponseDto> result =
         germinatorTrayService.searchGerminatorTrays(request);
 
     assertEquals(1, result.size());
     assertEquals(1311, result.get(0).germinatorTrayId());
-    verify(germinatorTrayRepository).searchGerminatorTrays("30350", null, null);
+    verify(germinatorTrayRepository).searchGerminatorTrays(
+        eq(true), any(), eq(true), any(), eq(true), any(), eq(false), eq("30350"), isNull(),
+        isNull(), eq(true), isNull(), isNull(), eq(true), any(), any(), eq(true), any(), any(),
+        eq(true), any(), any(), eq(true), any(), any());
   }
 
   @Test
   void searchGerminatorTrays_shouldSplitRequestItemIntoRequestIdAndItem() {
     GerminatorTraySearchRequestDto request =
         new GerminatorTraySearchRequestDto(null, "TST20250025B");
+    stubSearch(List.of());
 
-    when(germinatorTrayRepository.searchGerminatorTrays(null, "TST20250025", "B"))
-        .thenReturn(List.of());
+    assertTrue(germinatorTrayService.searchGerminatorTrays(request).isEmpty());
 
-    List<GerminatorTraySearchResponseDto> result =
-        germinatorTrayService.searchGerminatorTrays(request);
-
-    assertTrue(result.isEmpty());
-    verify(germinatorTrayRepository).searchGerminatorTrays(null, "TST20250025", "B");
+    verify(germinatorTrayRepository).searchGerminatorTrays(
+        eq(true), any(), eq(true), any(), eq(true), any(), eq(false), isNull(),
+        eq("TST20250025"), eq("B"), eq(true), isNull(), isNull(), eq(true), any(), any(),
+        eq(true), any(), any(), eq(true), any(), any(), eq(true), any(), any());
   }
 
   @Test
@@ -696,19 +775,6 @@ class GerminatorTrayServiceTest {
             ResponseStatusException.class,
             () -> germinatorTrayService.searchGerminatorTrays(request));
     assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
-    verify(germinatorTrayRepository, never()).searchGerminatorTrays(any(), any(), any());
-  }
-
-  @Test
-  void searchGerminatorTrays_shouldUseBothFilters_whenBothProvided() {
-    GerminatorTraySearchRequestDto request =
-        new GerminatorTraySearchRequestDto("FMLY12345", "TST20250025");
-
-    when(germinatorTrayRepository.searchGerminatorTrays("FMLY12345", "TST20250025", null))
-        .thenReturn(List.of());
-
-    germinatorTrayService.searchGerminatorTrays(request);
-
-    verify(germinatorTrayRepository).searchGerminatorTrays("FMLY12345", "TST20250025", null);
+    verifyNeverSearched();
   }
 }

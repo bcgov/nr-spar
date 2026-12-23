@@ -176,6 +176,16 @@ const FavouriteActivityMap: Record<string, FavActivityType> = {
     isConsep: true,
     department: 'Testing'
   },
+  germinationTraySearch: {
+    id: -1,
+    type: 'germinationTraySearch',
+    image: 'TableSplit',
+    header: 'Germination tray search',
+    link: ROUTES.GERMINATION_TRAY_SEARCH,
+    highlighted: false,
+    isConsep: true,
+    department: 'Testing'
+  },
   identifyAvailableLongTermLocation: {
     id: -1,
     type: 'identifyAvailableLongTermLocation',

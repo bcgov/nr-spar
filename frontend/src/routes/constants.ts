@@ -31,6 +31,7 @@ const ROUTES = {
   DO_NOT_START_LIST: '/consep/do-not-start-list',
   FAMILY_LOT: '/consep/family-lot',
   FAMILY_LOT_SUMMARY_REPORT: '/consep/family-lot-summary-report',
+  GERMINATION_TRAY_SEARCH: '/consep/germination-tray-search',
   GERMINATION_SPECIES_AVERAGE: '/consep/germination-species-average',
   GERM_COUNT_PREDICTIONS: '/consep/germ-count-predictions',
   GERMINATION_TEST_RESULT: '/consep/germination-test/:riaKey',
