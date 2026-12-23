@@ -43,6 +43,23 @@ export const focusLater = (id: string) => {
 };
 
 /**
+ * Arrow keys move between cells as [replicate step, column step] and never
+ * edit (#2945). With modifiers they are left to the browser.
+ */
+export const arrowStep = (e: React.KeyboardEvent): [number, number] | null => {
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) {
+    return null;
+  }
+  const steps: Record<string, [number, number]> = {
+    ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1]
+  };
+  return steps[e.key] ?? null;
+};
+
+/** Arriving by keyboard selects the value, so typing replaces it (#2945). */
+export const selectOnFocus = (e: React.FocusEvent<HTMLInputElement>) => e.target.select();
+
+/**
  * One replicate, flattened so material-react-table can address each daily
  * count by `accessorKey`. Counts live per-slot in the API shape, but the table
  * renders one row per replicate.
@@ -89,6 +106,8 @@ export type DailyGermHandlers = {
   onCountFocus: (replicateNumber: number, slotIndex: number) => void;
   /** Enter on a count: on to the next replicate of the same column (#2681). */
   onCountEnter: (replicateNumber: number, slotIndex: number) => void;
+  /** An arrow key on a count: to the neighbouring count, if it is enabled (#2945). */
+  onCountArrow: (replicateNumber: number, slotIndex: number, step: [number, number]) => void;
   onCountChange: (replicateNumber: number, slotIndex: number, raw: string) => void;
   onSeedsChange: (replicateNumber: number, raw: string) => void;
   onAcceptToggle: (replicateNumber: number, checked: boolean) => void;
@@ -187,8 +206,8 @@ const buildSlotColumn = (
   // in doubt thirteen narrow columns across.
   const isHighlighted = highlightedSlot === slot.slotIndex;
   const activeClass = isHighlighted ? 'germ-slot-active' : undefined;
-  // Left-aligned so the counts sit under their date (user feedback on #2768).
-  const slotWidth = fixedWidth(SLOT_COLUMN_WIDTH, 'left', SLOT_COLUMN_PADDING);
+  // Right-aligned, date and day number with them (Sprint 68 feedback, #2945).
+  const slotWidth = fixedWidth(SLOT_COLUMN_WIDTH, 'right', SLOT_COLUMN_PADDING);
 
   return {
     id: `slot-group-${slot.slotIndex}`,
@@ -263,12 +282,19 @@ const buildSlotColumn = (
             slot.slotIndex,
             e.currentTarget.value
           ),
-          onFocus: () => handlers.onCountFocus(row.original.replicateNumber, slot.slotIndex),
+          onFocus: (e: React.FocusEvent<HTMLInputElement>) => {
+            selectOnFocus(e);
+            handlers.onCountFocus(row.original.replicateNumber, slot.slotIndex);
+          },
           onBlur: () => handlers.onSlotFocus(null),
           onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => {
+            const step = arrowStep(e);
             if (e.key === 'Enter') {
               e.preventDefault();
               handlers.onCountEnter(row.original.replicateNumber, slot.slotIndex);
+            } else if (step) {
+              e.preventDefault();
+              handlers.onCountArrow(row.original.replicateNumber, slot.slotIndex, step);
             }
           },
           // MUI v9 reads the native input's attributes from slotProps.htmlInput
@@ -279,7 +305,7 @@ const buildSlotColumn = (
               'data-testid': `germ-count-${row.original.replicateNumber}-${slot.slotIndex}`,
               'aria-label': `Replicate ${row.original.replicateNumber} count ${slot.slotIndex}`,
               inputMode: 'numeric',
-              style: { textAlign: 'left' }
+              style: { textAlign: 'right' }
             }
           },
           sx: numberFieldSx
@@ -335,6 +361,7 @@ export const getDailyGermColumns = (
         row.original.replicateNumber,
         e.currentTarget.value
       ),
+      onFocus: selectOnFocus,
       slotProps: {
         htmlInput: {
           'data-testid': `germ-seeds-${row.original.replicateNumber}`,

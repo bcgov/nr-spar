@@ -363,10 +363,20 @@ describe('GerminationContent', () => {
     expect(patchMock.mock.invocationCallOrder[0]).toBeLessThan(calcMock.mock.invocationCallOrder[0]);
   });
 
+  it('lays the activity dates out as one row, withdrawal before begin (#2945)', async () => {
+    renderView();
+    await screen.findByText(/Germination test result/i);
+    const table = document.querySelector('.germ-activity-table') as HTMLTableElement;
+    const headers = Array.from(table.querySelectorAll('thead th')).map((th) => th.textContent);
+    expect(headers.slice(0, 2)).toEqual(['Withdrawal date', 'Begin date']);
+    expect(headers).not.toContain('Activities');
+    expect(table.querySelectorAll('tbody tr')).toHaveLength(1);
+  });
+
   it('does not save an invalid date, and shows why', async () => {
     renderView();
     await screen.findByText(/Germination test result/i);
-    fireEvent.change(screen.getByLabelText('Withdrawal'), { target: { value: '2999/01/01' } });
+    fireEvent.change(screen.getByLabelText('Withdrawal date'), { target: { value: '2999/01/01' } });
 
     expect(await screen.findByText('Withdrawal date cannot be in the future')).toBeInTheDocument();
     await new Promise((resolve) => { setTimeout(resolve, 1200); });
