@@ -26,11 +26,10 @@ const DERIVED: Array<{ key: keyof GerminationTestHeaderType; label: string }> = 
   { key: 'germinatorEntry', label: 'Into germinator' }
 ];
 
-const COLUMNS = ['Begin date', ...DERIVED.map((d) => d.label), 'Test end'];
+const COLUMNS = ['Withdrawal date', 'Begin date', ...DERIVED.map((d) => d.label), 'Test end'];
 
 /**
- * The legacy "Activities" grid, laid out as the Figma design has it: a
- * Withdrawal row and a row for the test itself, under one set of date columns.
+ * The test's dates as one row, withdrawal first (#2945, Sprint 68 feedback).
  * Withdrawal, begin and test end are entered here; soak end through
  * into-germinator are set by the germinator tray workflow and only shown.
  * Each field keeps its own (visually hidden) label for screen readers.
@@ -56,18 +55,12 @@ const ActivityDates = ({
         <table className="germ-activity-table">
           <thead>
             <tr>
-              <th scope="col">Activities</th>
               {COLUMNS.map((label) => <th key={label} scope="col">{label}</th>)}
             </tr>
           </thead>
           <tbody>
             <tr>
-              <th scope="row">Withdrawal</th>
-              {/* The withdrawal row only has a date; it sits in the first column. */}
-              <td>{renderPicker('seedWithdrawalDate', 'Withdrawal')}</td>
-            </tr>
-            <tr>
-              <th scope="row">{`${header.activityTypeCd ?? ''} germination test`.trim()}</th>
+              <td>{renderPicker('seedWithdrawalDate', 'Withdrawal date')}</td>
               <td>{renderPicker('beginDate', 'Begin date')}</td>
               {DERIVED.map(({ key, label }) => {
                 const iso = (header[key] as string | undefined)?.slice(0, 10);

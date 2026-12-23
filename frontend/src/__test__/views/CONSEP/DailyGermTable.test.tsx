@@ -415,6 +415,67 @@ describe('DailyGermTable', () => {
     });
   });
 
+  // #2945: arrows move between counts without editing; arriving selects the value.
+  describe('arrow-key navigation', () => {
+    const twoDatedSlots = () => {
+      const slots = emptySlots();
+      slots[0] = {
+        slotIndex: 1, countDt: '2024-11-04', dayNoOfTest: 4, rep1NoSeedsGerm: 7
+      };
+      slots[1] = { slotIndex: 2, countDt: '2024-11-05', dayNoOfTest: 5 };
+      return slots;
+    };
+    const cell = (rep: number, slot: number) => screen.getByTestId(`germ-count-${rep}-${slot}`);
+    const arrow = (el: HTMLElement, key: string) => fireEvent.keyDown(el, { key });
+    const settle = () => new Promise((resolve) => { setTimeout(resolve); });
+
+    it('moves in all four directions without changing any count', async () => {
+      const props = renderTable({ slots: twoDatedSlots() });
+      cell(1, 1).focus();
+      arrow(cell(1, 1), 'ArrowRight');
+      await waitFor(() => expect(cell(1, 2)).toHaveFocus());
+      arrow(cell(1, 2), 'ArrowDown');
+      await waitFor(() => expect(cell(2, 2)).toHaveFocus());
+      arrow(cell(2, 2), 'ArrowLeft');
+      await waitFor(() => expect(cell(2, 1)).toHaveFocus());
+      arrow(cell(2, 1), 'ArrowUp');
+      await waitFor(() => expect(cell(1, 1)).toHaveFocus());
+      expect(props.onSlotsChange).not.toHaveBeenCalled();
+    });
+
+    it('stops at the table edge, an undated column and the date row', async () => {
+      renderTable({ slots: twoDatedSlots() });
+      cell(1, 2).focus();
+      arrow(cell(1, 2), 'ArrowRight');
+      arrow(cell(1, 2), 'ArrowUp');
+      await settle();
+      expect(cell(1, 2)).toHaveFocus();
+      cell(4, 1).focus();
+      arrow(cell(4, 1), 'ArrowDown');
+      arrow(cell(4, 1), 'ArrowLeft');
+      await settle();
+      expect(cell(4, 1)).toHaveFocus();
+    });
+
+    it('leaves Shift+arrow to the browser', async () => {
+      renderTable({ slots: twoDatedSlots() });
+      cell(1, 1).focus();
+      arrow(cell(1, 1), 'ArrowRight');
+      fireEvent.keyDown(cell(1, 1), { key: 'ArrowRight', shiftKey: true });
+      await waitFor(() => expect(cell(1, 2)).toHaveFocus());
+      fireEvent.keyDown(cell(1, 2), { key: 'ArrowLeft', shiftKey: true });
+      await settle();
+      expect(cell(1, 2)).toHaveFocus();
+    });
+
+    it('selects the value on arrival, so typing replaces it', () => {
+      renderTable({ slots: twoDatedSlots() });
+      const input = cell(1, 1) as HTMLInputElement;
+      input.focus();
+      expect([input.selectionStart, input.selectionEnd]).toEqual([0, 1]);
+    });
+  });
+
   it('shows a legacy -1 replicate as accepted and only 0 as rejected', () => {
     renderTable({
       replicates: [
