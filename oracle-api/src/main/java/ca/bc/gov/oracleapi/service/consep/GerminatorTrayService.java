@@ -14,6 +14,7 @@ import ca.bc.gov.oracleapi.repository.consep.GerminationTrayContentsRepository;
 import ca.bc.gov.oracleapi.repository.consep.GerminatorTrayRepository;
 import ca.bc.gov.oracleapi.repository.consep.TestResultRepository;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -315,30 +316,42 @@ public class GerminatorTrayService {
   }
 
   /**
-   * Search for germinator trays matching the given criteria.
-   *
-   * <p>At least one of {@code seedlotOrFamilyLot} or {@code requestIdOrItem} must be provided. If
-   * {@code requestIdOrItem} is 12 characters, the last character is treated as the item ID. If it
-   * is 11 characters, it is treated as the request ID only.
+   * Search for germinator trays matching the given criteria. Every criterion is optional but at
+   * least one is required. If {@code requestIdOrItem} is 12 characters, the last character is the
+   * item ID; if 11, it is the request ID only. Date ranges need both ends with from &lt;= to and
+   * cover whole days.
    *
    * @param request the search criteria DTO
-   * @return a list of matching germinator tray search results, or an empty list if none match
-   * @throws ResponseStatusException 400 if both search criteria are blank (open search blocked)
-   * @throws ResponseStatusException 400 if requestIdOrItem is not exactly 11 or 12 characters
+   * @return matching trays ordered by tray ID, or an empty list
+   * @throws ResponseStatusException 400 for an open search, a bad request ID/item length, or an
+   *     incomplete / reversed date range
    */
   public List<GerminatorTraySearchResponseDto> searchGerminatorTrays(
       GerminatorTraySearchRequestDto request) {
     String seedlotOrFamilyLot = normalizeBlankToNull(request.seedlotOrFamilyLot());
     String requestIdOrItem = normalizeBlankToNull(request.requestIdOrItem());
+    String species = normalizeBlankToNull(request.species());
+    String requestType = normalizeBlankToNull(request.requestType());
+    List<Integer> trayIds = cleanList(request.germinatorTrayIds());
+    List<String> testTypes = cleanList(request.testTypes());
+    List<String> activityIds = cleanList(request.activityIds());
 
-    SparLog.info(
-        "Searching germinator trays - seedlotOrFamilyLot: {}, requestIdOrItem: {}",
-        seedlotOrFamilyLot,
-        requestIdOrItem);
+    checkRange("actualStartDate", request.actualStartDateFrom(), request.actualStartDateTo());
+    checkRange("germinatorEntry", request.germinatorEntryFrom(), request.germinatorEntryTo());
+    checkRange("dryback", request.drybackFrom(), request.drybackTo());
+    checkRange("stratStart", request.stratStartFrom(), request.stratStartTo());
+    boolean hasStart = request.actualStartDateFrom() != null;
+    boolean hasEntry = request.germinatorEntryFrom() != null;
+    boolean hasDryback = request.drybackFrom() != null;
+    boolean hasStrat = request.stratStartFrom() != null;
+
+    SparLog.info("Searching germinator trays");
 
     // Prevent open search
-    if (seedlotOrFamilyLot == null && requestIdOrItem == null) {
-      SparLog.info("Rejecting open search: both criteria are null or blank");
+    if (trayIds.isEmpty() && testTypes.isEmpty() && activityIds.isEmpty()
+        && seedlotOrFamilyLot == null && requestIdOrItem == null && species == null
+        && requestType == null && !hasStart && !hasEntry && !hasDryback && !hasStrat) {
+      SparLog.info("Rejecting open search: no criteria");
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "At least one search criterion is required");
     }
@@ -358,13 +371,58 @@ public class GerminatorTrayService {
       }
     }
 
-    SparLog.info("Executing tray search - requestId: {}, itemId: {}", requestId, itemId);
+    boolean noActivityFilter = seedlotOrFamilyLot == null && requestId == null;
+    boolean noContentsFilter = activityIds.isEmpty() && species == null && requestType == null
+        && !hasEntry && !hasDryback && !hasStrat;
 
     List<GerminatorTraySearchResponseDto> results =
-        germinatorTrayRepository.searchGerminatorTrays(seedlotOrFamilyLot, requestId, itemId);
+        germinatorTrayRepository.searchGerminatorTrays(
+            trayIds.isEmpty(), trayIds.isEmpty() ? List.of(-1) : trayIds,
+            testTypes.isEmpty(), testTypes.isEmpty() ? List.of("") : testTypes,
+            activityIds.isEmpty(), activityIds.isEmpty() ? List.of("") : activityIds,
+            noActivityFilter, seedlotOrFamilyLot, requestId, itemId,
+            noContentsFilter, species, requestType,
+            !hasStart, startOfDay(request.actualStartDateFrom()),
+            startOfNextDay(request.actualStartDateTo()),
+            !hasEntry, startOfDay(request.germinatorEntryFrom()),
+            startOfNextDay(request.germinatorEntryTo()),
+            !hasDryback, startOfDay(request.drybackFrom()),
+            startOfNextDay(request.drybackTo()),
+            !hasStrat, startOfDay(request.stratStartFrom()),
+            startOfNextDay(request.stratStartTo()));
 
     SparLog.info("Tray search returned {} result(s)", results.size());
 
     return results;
+  }
+
+  private static <T> List<T> cleanList(List<T> values) {
+    if (values == null) {
+      return List.of();
+    }
+    return values.stream()
+        .filter(v -> v != null && !(v instanceof String str && str.isBlank()))
+        .map(v -> v instanceof String str ? (T) str.trim() : v)
+        .toList();
+  }
+
+  private static void checkRange(String name, LocalDate from, LocalDate to) {
+    if ((from == null) != (to == null)) {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, name + ": both From and To dates are required");
+    }
+    if (from != null && from.isAfter(to)) {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, name + ": From date must not be after To date");
+    }
+  }
+
+  // Dummy value when absent: the query ignores it via its "none" flag.
+  private static LocalDateTime startOfDay(LocalDate d) {
+    return (d == null ? LocalDate.of(1900, 1, 1) : d).atStartOfDay();
+  }
+
+  private static LocalDateTime startOfNextDay(LocalDate d) {
+    return (d == null ? LocalDate.of(1900, 1, 1) : d).plusDays(1).atStartOfDay();
   }
 }

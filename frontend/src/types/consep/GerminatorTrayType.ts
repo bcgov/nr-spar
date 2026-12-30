@@ -43,3 +43,33 @@ export type GermTrayDeleteContentType = {
   riaSkey: number;
   updateTimestamp: string | null;
 };
+
+/** Body of `POST /api/germinator-trays/search`; every field is optional, dates are yyyy-mm-dd. */
+export type GermTraySearchRequest = {
+  germinatorTrayIds?: number[];
+  testTypes?: string[];
+  activityIds?: string[];
+  seedlotOrFamilyLot?: string;
+  requestIdOrItem?: string;
+  species?: string;
+  requestType?: string;
+  actualStartDateFrom?: string;
+  actualStartDateTo?: string;
+  germinatorEntryFrom?: string;
+  germinatorEntryTo?: string;
+  drybackFrom?: string;
+  drybackTo?: string;
+  stratStartFrom?: string;
+  stratStartTo?: string;
+};
+
+/** A tray search row: the tray plus the earliest stage dates of its tests. */
+export type GermTraySearchResultType = GermTrayType & {
+  soakStartDate: string | null;
+  soakEndDate: string | null;
+  warmStratStartDate: string | null;
+  drybackStartDate: string | null;
+  stratStartDate: string | null;
+  germinatorEntry: string | null;
+  revisedEndDate: string | null;
+};

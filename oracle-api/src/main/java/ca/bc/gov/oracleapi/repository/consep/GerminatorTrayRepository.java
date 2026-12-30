@@ -2,6 +2,7 @@ package ca.bc.gov.oracleapi.repository.consep;
 
 import ca.bc.gov.oracleapi.dto.consep.GerminatorTraySearchResponseDto;
 import ca.bc.gov.oracleapi.entity.consep.GerminatorTrayEntity;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -79,6 +80,13 @@ public interface GerminatorTrayRepository extends JpaRepository<GerminatorTrayEn
       @Param("germinatorTrayIds") List<Integer> germinatorTrayIds
   );
 
+  /**
+   * Tray search. Optional list/date params use a "none" flag plus a non-empty/dummy value (empty IN
+   * lists and null temporals are not portable). Dates are inclusive of whole days: pass the
+   * start of the "from" day and the start of the day after "to". Contents filters sit inside one
+   * EXISTS so they must all match the same test; displayed dates are MIN over all the tray's tests
+   * and revisedEndDate is MAX over their activities.
+   */
   @Query(
       """
       SELECT new ca.bc.gov.oracleapi.dto.consep.GerminatorTraySearchResponseDto(
@@ -88,10 +96,23 @@ public interface GerminatorTrayRepository extends JpaRepository<GerminatorTrayEn
           tray.dateCreated,
           tray.revisionCount,
           tray.systemTrayNo,
-          tray.germinatorId
+          tray.germinatorId,
+          (SELECT MIN(c.soakStartDate) FROM GerminationTrayContentsEntity c WHERE c.germinatorTrayId = tray.germinatorTrayId),
+          (SELECT MIN(c.soakEndDate) FROM GerminationTrayContentsEntity c WHERE c.germinatorTrayId = tray.germinatorTrayId),
+          (SELECT MIN(c.warmStratStartDate) FROM GerminationTrayContentsEntity c WHERE c.germinatorTrayId = tray.germinatorTrayId),
+          (SELECT MIN(c.drybackStartDate) FROM GerminationTrayContentsEntity c WHERE c.germinatorTrayId = tray.germinatorTrayId),
+          (SELECT MIN(c.stratStartDate) FROM GerminationTrayContentsEntity c WHERE c.germinatorTrayId = tray.germinatorTrayId),
+          (SELECT MIN(c.germinatorEntry) FROM GerminationTrayContentsEntity c WHERE c.germinatorTrayId = tray.germinatorTrayId),
+          (SELECT MAX(a2.revisedEndDate)
+             FROM TestResultEntity tr2
+             JOIN ActivityEntity a2 ON a2.riaKey = tr2.riaKey
+            WHERE tr2.germinatorTrayId = tray.germinatorTrayId)
       )
       FROM GerminatorTrayEntity tray
-      WHERE EXISTS (
+      WHERE (:noTrayIds = true OR tray.germinatorTrayId IN :trayIds)
+        AND (:noTestTypes = true OR tray.activityTypeCd IN :testTypes)
+        AND (:noStartRange = true OR (tray.actualStartDate >= :startFrom AND tray.actualStartDate < :startTo))
+        AND (:noActivityFilter = true OR EXISTS (
           SELECT tr.riaKey
           FROM TestResultEntity tr
           JOIN ActivityEntity a
@@ -104,12 +125,45 @@ public interface GerminatorTrayRepository extends JpaRepository<GerminatorTrayEn
             )
             AND (:requestId IS NULL OR a.requestId = :requestId)
             AND (:itemId IS NULL OR a.itemId = :itemId)
-      )
+        ))
+        AND (:noContentsFilter = true OR EXISTS (
+          SELECT tc.riaSkey
+          FROM GerminationTrayContentsEntity tc
+          WHERE tc.germinatorTrayId = tray.germinatorTrayId
+            AND (:noActivityIds = true OR tc.standardActivityId IN :activityIds)
+            AND (:species IS NULL OR tc.vegetationSt = :species)
+            AND (:requestType IS NULL OR tc.requestTypeSt = :requestType)
+            AND (:noEntryRange = true OR (tc.germinatorEntry >= :entryFrom AND tc.germinatorEntry < :entryTo))
+            AND (:noDrybackRange = true OR (tc.drybackStartDate >= :drybackFrom AND tc.drybackStartDate < :drybackTo))
+            AND (:noStratRange = true OR (tc.stratStartDate >= :stratFrom AND tc.stratStartDate < :stratTo))
+        ))
       ORDER BY tray.germinatorTrayId
       """)
   List<GerminatorTraySearchResponseDto> searchGerminatorTrays(
+      @Param("noTrayIds") boolean noTrayIds,
+      @Param("trayIds") List<Integer> trayIds,
+      @Param("noTestTypes") boolean noTestTypes,
+      @Param("testTypes") List<String> testTypes,
+      @Param("noActivityIds") boolean noActivityIds,
+      @Param("activityIds") List<String> activityIds,
+      @Param("noActivityFilter") boolean noActivityFilter,
       @Param("seedlotOrFamilyLot") String seedlotOrFamilyLot,
       @Param("requestId") String requestId,
-      @Param("itemId") String itemId
+      @Param("itemId") String itemId,
+      @Param("noContentsFilter") boolean noContentsFilter,
+      @Param("species") String species,
+      @Param("requestType") String requestType,
+      @Param("noStartRange") boolean noStartRange,
+      @Param("startFrom") LocalDateTime startFrom,
+      @Param("startTo") LocalDateTime startTo,
+      @Param("noEntryRange") boolean noEntryRange,
+      @Param("entryFrom") LocalDateTime entryFrom,
+      @Param("entryTo") LocalDateTime entryTo,
+      @Param("noDrybackRange") boolean noDrybackRange,
+      @Param("drybackFrom") LocalDateTime drybackFrom,
+      @Param("drybackTo") LocalDateTime drybackTo,
+      @Param("noStratRange") boolean noStratRange,
+      @Param("stratFrom") LocalDateTime stratFrom,
+      @Param("stratTo") LocalDateTime stratTo
   );
 }

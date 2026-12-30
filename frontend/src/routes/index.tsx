@@ -24,6 +24,7 @@ import FavouriteActivities from '../views/CONSEP/FavouriteActivity';
 import MoistureContent from '../views/CONSEP/TestingActivities/MoistureContent';
 import PurityContent from '../views/CONSEP/TestingActivities/PurityContent';
 import TestSearch from '../views/CONSEP/TestingActivities/TestSearch';
+import GermTraySearch from '../views/CONSEP/TestingActivities/GerminatorTray/GermTraySearch';
 import MaintainGermTray from '../views/CONSEP/TestingActivities/GerminatorTray/MaintainGermTray';
 import GerminationContent from '../views/CONSEP/TestingActivities/GerminationContent';
 
@@ -178,6 +179,12 @@ export const buildRoutes = (seedlotBEnabled: boolean): Array<RouteObject> => [
     path: ROUTES.TESTING_ACTIVITIES_LIST,
     element: (
       <TestSearch />
+    )
+  },
+  {
+    path: ROUTES.GERMINATION_TRAY_SEARCH,
+    element: (
+      <GermTraySearch />
     )
   },
   {

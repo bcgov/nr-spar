@@ -2,17 +2,19 @@
 import React, { useState, useEffect } from 'react';
 import { Button, Checkbox } from '@carbon/react';
 import * as Icons from '@carbon/icons-react';
-import { type MRT_TableInstance } from 'material-react-table';
+import { type MRT_RowData, type MRT_TableInstance } from 'material-react-table';
 import { Menu, MenuItem } from '@mui/material';
-import type { TestingSearchResponseType } from '../../../../../../types/consep/TestingSearchType';
 import './styles.scss';
 
-const ShowHideColumnControl = ({
+const ShowHideColumnControl = <T extends MRT_RowData>({
   table,
-  columnVisibilityLocalStorageKey = 'table-columns-visibility'
+  columnVisibilityLocalStorageKey = 'table-columns-visibility',
+  onColumnVisibilityChange
 }: {
-  table: MRT_TableInstance<TestingSearchResponseType>;
+  table: MRT_TableInstance<T>;
   columnVisibilityLocalStorageKey?: string;
+  /** Saves the choice elsewhere instead of in local storage; called on each user change. */
+  onColumnVisibilityChange?: (visibility: Record<string, boolean>) => void;
 }) => {
   // The button element that the menu is attached to
   const [menuButtonElement, setMenuButtonElement] = useState<null | HTMLElement>(null);
@@ -21,6 +23,7 @@ const ShowHideColumnControl = ({
   const isMenuOpen = Boolean(menuButtonElement);
 
   useEffect(() => {
+    if (onColumnVisibilityChange) return;
     localStorage.setItem(
       columnVisibilityLocalStorageKey,
       JSON.stringify(table.getState().columnVisibility)
@@ -69,10 +72,12 @@ const ShowHideColumnControl = ({
                 labelText={column.columnDef.header}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
                   const { checked } = e.target;
-                  table.setColumnVisibility({
+                  const visibility = {
                     ...table.getState().columnVisibility,
                     [column.id]: checked
-                  });
+                  };
+                  table.setColumnVisibility(visibility);
+                  onColumnVisibilityChange?.(visibility);
                 }}
                 className="column-checkbox"
               />
