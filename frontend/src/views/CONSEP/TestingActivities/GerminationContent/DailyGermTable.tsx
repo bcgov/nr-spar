@@ -227,6 +227,16 @@ const DailyGermTable = ({
         focusLater(abnormalInputId(1, firstAbnormalCode));
       }
     },
+    // Stops at the table's edge and at undated columns; never at the date row,
+    // where arriving would fill or open a date.
+    onCountArrow: (repNumber, slotIndex, [repStep, slotStep]) => {
+      const targetRep = repNumber + repStep;
+      const targetSlot = slotIndex + slotStep;
+      if (targetRep >= 1 && targetRep <= REP_COUNT
+        && slots.find((s) => s.slotIndex === targetSlot)?.countDt) {
+        focusCount(targetRep, targetSlot);
+      }
+    },
     onCountChange: (repNumber, slotIndex, raw) => {
       const parsed = parseCountInput(raw);
       if (parsed === null) {

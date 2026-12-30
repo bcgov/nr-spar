@@ -38,8 +38,8 @@
       @include type.font-family('sans');
       display: flex;
       flex-direction: column;
-      // Left-aligned to match the day number and the counts below it.
-      align-items: flex-start;
+      // Right-aligned to match the day number and the counts below it (#2945).
+      align-items: flex-end;
       width: 100%;
       padding: 0.125rem 0;
       border: 1px solid transparent;
@@ -69,6 +69,19 @@
     td.germ-slot-active {
       background-color: var(--#{vars.$bcgov-prefix}-layer-active-01, #c6c6c8);
     }
+  }
+}
+
+// #2945: the one cell being typed in or arrowed onto shows in blue, on top of
+// the column highlight above. Shared by the germinants and abnormals tables.
+// Container-qualified to outrank `.germ-slot-active`, which the focused cell always has.
+.daily-germ-table-container .daily-germ-table,
+.abnormals-table-container .abnormals-table {
+  td:focus-within,
+  th:focus-within {
+    background-color: var(--#{vars.$bcgov-prefix}-highlight, #d0e2ff);
+    outline: 2px solid var(--#{vars.$bcgov-prefix}-focus, #0f62fe);
+    outline-offset: -2px;
   }
 }
 
@@ -174,13 +187,6 @@
         @include type.type-style('label-01');
         text-align: start;
         background-color: var(--#{vars.$bcgov-prefix}-layer-accent-01, #e0e0e0);
-      }
-
-      tbody th {
-        @include type.type-style('label-01');
-        text-align: start;
-        font-weight: normal;
-        white-space: nowrap;
       }
 
       // Every cell is the same small box, as in Figma; Carbon's date picker is far wider by default.

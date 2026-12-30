@@ -117,6 +117,19 @@ describe('Germination keyboard entry (#2681)', () => {
     expect(sth2).toHaveFocus();
   });
 
+  it('moves between abnormal categories with Left/Right, stopping at the ends (#2945)', async () => {
+    renderView();
+    const sth2 = await screen.findByTestId('abnormal-2-sth');
+    fireEvent.keyDown(sth2, { key: 'ArrowRight' });
+    await waitFor(() => expect(screen.getByTestId('abnormal-2-rot')).toHaveFocus());
+    fireEvent.keyDown(screen.getByTestId('abnormal-2-rot'), { key: 'ArrowLeft' });
+    await waitFor(() => expect(sth2).toHaveFocus());
+    fireEvent.keyDown(screen.getByTestId('abnormal-2-re'), { key: 'ArrowLeft' });
+    fireEvent.keyDown(screen.getByTestId('abnormal-2-pre'), { key: 'ArrowRight' });
+    await new Promise((r) => { setTimeout(r); });
+    expect(sth2).toHaveFocus();
+  });
+
   it('Alt+Y saves, then opens the next test on the tray', async () => {
     trayMock.mockResolvedValue([{ riaSkey: 100 }, { riaSkey: 123 }, { riaSkey: 456 }]);
     renderView();

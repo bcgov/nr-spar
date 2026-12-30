@@ -9,7 +9,7 @@ import {
 import GenericTable from '../../../../components/GenericTable';
 import { calcSlotAbnormalTotal, REP_ABNORMAL_KEYS } from './utils';
 import {
-  abnormalInputId, fixedWidth, focusLater, numberFieldSx, REP_COUNT
+  abnormalInputId, arrowStep, fixedWidth, focusLater, numberFieldSx, selectOnFocus, REP_COUNT
 } from './constants';
 
 import './styles.scss';
@@ -77,8 +77,8 @@ const CATEGORY_PADDING = '0.125rem';
 type EnterHandlers = {
   onFocus: (replicateNumber: number) => void;
   onEnter: (replicateNumber: number, categoryIndex: number) => void;
-  /** Up/Down: same category on the previous/next replicate. */
-  onArrow: (replicateNumber: number, code: string, step: -1 | 1) => void;
+  /** Arrow keys: to the neighbouring cell, stopping at the table's edge. */
+  onArrow: (replicateNumber: number, categoryIndex: number, step: [number, number]) => void;
 };
 
 const buildColumns = (
@@ -114,14 +114,18 @@ const buildColumns = (
         field,
         e.currentTarget.value
       ),
-      onFocus: () => enter.onFocus(row.original.replicateNumber),
+      onFocus: (e: React.FocusEvent<HTMLInputElement>) => {
+        selectOnFocus(e);
+        enter.onFocus(row.original.replicateNumber);
+      },
       onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => {
+        const step = arrowStep(e);
         if (e.key === 'Enter') {
           e.preventDefault();
           enter.onEnter(row.original.replicateNumber, categoryIndex);
-        } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        } else if (step) {
           e.preventDefault();
-          enter.onArrow(row.original.replicateNumber, code, e.key === 'ArrowUp' ? -1 : 1);
+          enter.onArrow(row.original.replicateNumber, categoryIndex, step);
         }
       },
       slotProps: {
@@ -181,10 +185,11 @@ const AbnormalsTable = ({
       // Refocus even when staying: MRT's Enter blur may have taken it away.
       focusLater(abnormalInputId(target.repNumber, ABNORMAL_CATEGORIES[target.categoryIndex].code));
     },
-    onArrow: (repNumber, code, step) => {
-      const target = repNumber + step;
-      if (target >= 1 && target <= REP_COUNT) {
-        focusLater(abnormalInputId(target, code));
+    onArrow: (repNumber, categoryIndex, [repStep, categoryStep]) => {
+      const targetRep = repNumber + repStep;
+      const category = ABNORMAL_CATEGORIES[categoryIndex + categoryStep];
+      if (targetRep >= 1 && targetRep <= REP_COUNT && category) {
+        focusLater(abnormalInputId(targetRep, category.code));
       }
     }
   };
